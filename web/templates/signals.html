@@ -70,7 +70,12 @@
         {% for s in rows %}
           <tr>
             <td class="mono">{{ s.ts|dt_bj }}</td>
-            <td title="{{ s.master or '' }}">{{ (s.book_label or s.master or '执行层')|short_title(24) }}</td>
+            <td title="{{ s.master or '' }}">
+              {% if s.master %}
+                <div class="mono"><a class="market-link" href="https://app.hyperliquid.xyz/explorer/address/{{ s.master }}" target="_blank" rel="noopener noreferrer">{{ s.master|short_addr }}</a></div>
+                {% if s.book_label %}<div class="muted" style="font-size:11px">{{ s.book_label|short_title(30) }}</div>{% endif %}
+              {% else %}执行层{% endif %}
+            </td>
             <td title="{{ s.addr or '' }}">{{ (s.account_label or s.addr or '--')|short_title(16) }}</td>
             <td><b>{{ s.coin }}</b></td>
             <td class="mono">{{ s.prev_szi|qty }} → {{ s.target_szi|qty }}</td>
