@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY api.py config.py strategy.py paper.py store.py engine.py cli.py ./
+COPY api.py config.py strategy.py paper.py store.py engine.py cli.py supervisor.py ./
 COPY web ./web
 COPY config.paper.json ./config.paper.json
 COPY data/watchlist.json ./data/watchlist.json
@@ -17,4 +17,6 @@ RUN mkdir -p /app/runtime
 
 EXPOSE 8043
 
-CMD ["python", "-m", "web"]
+# The default runs both bot and web in one container, which is what a Coolify
+# Dockerfile application needs. docker-compose.yml overrides this per service.
+CMD ["python", "supervisor.py"]

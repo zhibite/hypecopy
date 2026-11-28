@@ -276,7 +276,7 @@ def trades_page(conn: sqlite3.Connection | None, *, coin: str = "",
         + " ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?",
         params + [limit, offset],
     )
-    sums = _one(
+    sums_row = _one(
         conn,
         "SELECT COALESCE(SUM(notional),0) AS notional,"
         " COALESCE(SUM(fee),0) AS fee,"
@@ -286,6 +286,14 @@ def trades_page(conn: sqlite3.Connection | None, *, coin: str = "",
         " FROM trades" + clause,
         params,
     ) or {}
+    sums = {
+        "notional": 0.0,
+        "fee": 0.0,
+        "realized": 0.0,
+        "buy_notional": 0.0,
+        "sell_notional": 0.0,
+    }
+    sums.update({key: float(value or 0.0) for key, value in sums_row.items()})
     return {
         "rows": rows, "total": total, "page": page, "per_page": limit,
         "offset": offset, "sums": sums,
