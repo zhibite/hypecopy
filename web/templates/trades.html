@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}交易记录 - HypeCopy 纸盘{% endblock %}
+{% block content %}
+
+{% set rows = data.rows %}
+{% set total = data.total %}
+{% set per_page = data.per_page %}
+{% set cur_page = data.page %}
+{% set pages = ((total + per_page - 1) // per_page) if per_page else 0 %}
+
+<div class="page-head">
+  <div>
+    <h1>交易记录</h1>
+    <div class="page-sub">纸盘模拟成交 · 共 {{ total }} 笔</div>
+  </div>
+  <div class="head-meta">
+    成交额：<b>{{ data.sums.notional|money }}</b><br>
+    手续费：<b>{{ data.sums.fee|money }}</b> · 已实现 <b>{{ data.sums.realized|signed_money }}</b>
+  </div>
+</div>
+
+<form class="filters" method="get" action="/trades">
+  <label>币种
+    <input name="coin" value="{{ filters.coin }}" placeholder="BTC">
+  </label>
+  <label>方向
+    <select name="side">
+      <option value="">全部</option>
+      <option value="BUY" {{ 'selected' if filters.side == 'BUY' else '' }}>买入</option>
+      <option value="SELL" {{ 'selected' if filters.side == 'SELL' else '' }}>卖出</option>
+    </select>
+  </label>
+  <label>开始日期
+    <input type="date" name="start" value="{{ filters.start }}">
+  </label>
+  <label>结束日期
+    <input type="date" name="end" value="{{ filters.end }}">
+  </label>
+  <button class="btn btn-ghost btn-sm" type="submit">筛选</button>
+  <a class="btn btn-ghost btn-sm" href="/trades">重置</a>
+</form>
+
+<div class="section">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>时间</th><th>方向</th><th>币种</th><th>数量</th><th>中间价</th><th>成交价</th><th>名义金额</th><th>手续费</th><th>已实现</th><th>持仓后</th><th>原因</th></tr>
+      </thead>
+      <tbody>
+        {% for t in rows %}
+          <tr>
+            <td class="mono">{{ t.ts|dt_bj }}</td>
+            <td><span class="pill {{ 'buy' if t.side == 'BUY' else 'sell' }}">{{ t.side|side_cn }}</span></td>
+            <td><b>{{ t.coin }}</b></td>
+            <td class="mono">{{ t.delta|qty }}</td>
+            <td class="mono muted">{{ t.mid|price }}</td>
+            <td class="mono">{{ t.fill_px|price }}</td>
+            <td class="mono">{{ t.notional|money }}</td>
+            <td class="mono muted">{{ t.fee|num(4) }}</td>
+            <td class="mono {{ 'green' if (t.realized or 0) >= 0 else 'red' }}">{{ (t.realized or 0)|signed_money }}</td>
+            <td class="mono">{{ t.szi_after|qty }}</td>
+            <td class="muted">{{ t.reason|reason_cn }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="11" class="no-data">暂无成交</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pager">
+    <span class="pager-info">第 {{ cur_page }} / {{ pages if pages > 0 else 1 }} 页 · 共 {{ total }} 笔</span>
+    {% if cur_page > 1 %}
+      <a href="/trades?coin={{ filters.coin }}&side={{ filters.side }}&start={{ filters.start }}&end={{ filters.end }}&page={{ cur_page - 1 }}">上一页</a>
+    {% else %}
+      <span class="disabled">上一页</span>
+    {% endif %}
+    {% if cur_page < pages %}
+      <a href="/trades?coin={{ filters.coin }}&side={{ filters.side }}&start={{ filters.start }}&end={{ filters.end }}&page={{ cur_page + 1 }}">下一页</a>
+    {% else %}
+      <span class="disabled">下一页</span>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

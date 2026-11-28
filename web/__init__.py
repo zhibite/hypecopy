@@ -1,0 +1,1 @@
+"""HypeCopy FastAPI dashboard package."""

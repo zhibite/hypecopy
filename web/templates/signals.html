@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}跟单信号 - HypeCopy 纸盘{% endblock %}
+{% block content %}
+
+{% set rows = data.rows %}
+{% set total = data.total %}
+{% set per_page = data.per_page %}
+{% set cur_page = data.page %}
+{% set pages = ((total + per_page - 1) // per_page) if per_page else 0 %}
+
+<div class="page-head">
+  <div>
+    <h1>跟单信号</h1>
+    <div class="page-sub">目标地址的每次持仓变化 → 复制账本 → 风控下单结果</div>
+  </div>
+  <div class="head-meta">
+    信号总数：<b>{{ total }}</b><br>
+    已跟单：<b>{{ summary|selectattr('copied')|map(attribute='n')|sum }}</b>
+  </div>
+</div>
+
+<form class="filters" method="get" action="/signals">
+  <label>币种
+    <input name="coin" value="{{ filters.coin }}" placeholder="BTC">
+  </label>
+  <label>结果
+    <select name="copied">
+      <option value="">全部</option>
+      <option value="1" {{ 'selected' if filters.copied == '1' else '' }}>已跟单</option>
+      <option value="0" {{ 'selected' if filters.copied == '0' else '' }}>未跟单</option>
+    </select>
+  </label>
+  <label>原因
+    <input name="reason" value="{{ filters.reason }}" placeholder="open / close / cooldown ...">
+  </label>
+  <button class="btn btn-ghost btn-sm" type="submit">筛选</button>
+  <a class="btn btn-ghost btn-sm" href="/signals">重置</a>
+</form>
+
+<div class="section">
+  <h2>结果统计</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>结果</th><th>笔数</th><th>目标名义合计</th></tr></thead>
+      <tbody>
+        {% for r in summary %}
+          <tr>
+            <td>
+              {% if r.copied %}<span class="pill ok">已跟单</span>
+              {% else %}<span class="pill warn">{{ r.reason|reason_cn }}</span>{% endif %}
+            </td>
+            <td class="mono">{{ r.n }}</td>
+            <td class="mono">{{ r.notional|money }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="3" class="no-data">暂无信号</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="section">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>时间</th><th>跟单地址</th><th>账户</th><th>币种</th><th>目标仓位</th><th>复制变化</th><th>目标名义</th><th>目标权益</th><th>结果</th></tr>
+      </thead>
+      <tbody>
+        {% for s in rows %}
+          <tr>
+            <td class="mono">{{ s.ts|dt_bj }}</td>
+            <td title="{{ s.master or '' }}">{{ (s.book_label or s.master or '执行层')|short_title(24) }}</td>
+            <td title="{{ s.addr or '' }}">{{ (s.account_label or s.addr or '--')|short_title(16) }}</td>
+            <td><b>{{ s.coin }}</b></td>
+            <td class="mono">{{ s.prev_szi|qty }} → {{ s.target_szi|qty }}</td>
+            <td class="mono">{{ s.copy_delta|qty }}</td>
+            <td class="mono muted">{{ s.target_notional|money }}</td>
+            <td class="mono muted">{{ s.book_equity|money }}</td>
+            <td>
+              {% if s.copied %}<span class="pill ok">已跟单</span>
+              {% else %}<span class="pill warn">{{ s.reason|reason_cn }}</span>{% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="9" class="no-data">暂无信号</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pager">
+    <span class="pager-info">第 {{ cur_page }} / {{ pages if pages > 0 else 1 }} 页 · 共 {{ total }} 条</span>
+    {% if cur_page > 1 %}
+      <a href="/signals?coin={{ filters.coin }}&copied={{ filters.copied }}&reason={{ filters.reason }}&page={{ cur_page - 1 }}">上一页</a>
+    {% else %}
+      <span class="disabled">上一页</span>
+    {% endif %}
+    {% if cur_page < pages %}
+      <a href="/signals?coin={{ filters.coin }}&copied={{ filters.copied }}&reason={{ filters.reason }}&page={{ cur_page + 1 }}">下一页</a>
+    {% else %}
+      <span class="disabled">下一页</span>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

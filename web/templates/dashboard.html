@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}控制台 - HypeCopy 纸盘{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>控制台</h1>
+    <div class="page-sub">
+      Hyperliquid 主 DEX 加密永续 · 只跟新动作，不复制存量仓位
+    </div>
+  </div>
+  <div class="head-meta">
+    账户：<b>纸盘模拟</b><br>
+    数据刷新：30 秒 · 成交假设 ±{{ (cfg.slippage_bps if cfg else 5) }}bps
+  </div>
+</div>
+
+{% if summary.halted %}
+  <div class="alert warn">
+    风控已暂停跟单：<b>{{ summary.halt_reason|reason_cn }}</b>。
+    当前权益 {{ summary.equity|money }}，峰值 {{ summary.peak_equity|money }}。
+    <a href="/config">前往配置页恢复 →</a>
+  </div>
+{% endif %}
+
+{% if not summary.bot_online %}
+  <div class="alert warn">
+    引擎心跳已停止（最后心跳：{{ summary.bot_heartbeat|dt_bj }}）。
+    请检查容器 <code>hypecopy-bot</code> 是否在运行，或查看 Bot 日志。
+  </div>
+{% endif %}
+
+{% if not summary.bot_heartbeat and not summary.signals_total %}
+  <div class="alert info">
+    还没有 Bot 数据。首次启动会先记录所有目标地址的当前持仓作为基线，
+    之后只跟随新开仓/加减仓动作，不会立即复制存量仓位。
+  </div>
+{% endif %}
+
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">总权益</div>
+    <div class="stat-value">{{ summary.equity|money }}</div>
+    <div class="stat-sub">现金 {{ summary.cash|money }} · 浮动 {{ summary.unrealized|signed_money }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">累计盈亏</div>
+    <div class="stat-value {{ 'green' if summary.total_pnl >= 0 else 'red' }}">
+      {{ summary.total_pnl|signed_money }}
+    </div>
+    <div class="stat-sub">
+      初始资金 {{ summary.starting_cash|money }}
+      {% if summary.total_return is not none %} · {{ summary.total_return|pct }}{% endif %}
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">今日盈亏</div>
+    <div class="stat-value {{ 'green' if summary.day_pnl >= 0 else 'red' }}">
+      {{ summary.day_pnl|signed_money }}
+    </div>
+    <div class="stat-sub">
+      已实现净 {{ summary.today_net|signed_money }} · {{ summary.today_fills }} 笔 · 北京时间
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">当前持仓</div>
+    <div class="stat-value purple">{{ summary.open_positions }}</div>
+    <div class="stat-sub">
+      总敞口 {{ summary.gross|money }}（{{ summary.gross_pct|pct }} of equity）
+    </div>
+  </div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">跟单信号</div>
+    <div class="stat-value">{{ summary.signals_total }}</div>
+    <div class="stat-sub">
+      已跟单 {{ summary.signals_copied }}
+      {% if summary.copy_rate is not none %} · {{ summary.copy_rate|pct }}{% endif %}
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">峰值回撤</div>
+    <div class="stat-value {{ 'red' if summary.drawdown >= 0.10 else 'orange' if summary.drawdown >= 0.05 else 'green' }}">
+      {{ summary.drawdown|pct }}
+    </div>
+    <div class="stat-sub">峰值权益 {{ summary.peak_equity|money }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">累计手续费</div>
+    <div class="stat-value">{{ summary.fees_paid|money }}</div>
+    <div class="stat-sub">已实现盈亏 {{ summary.realized|signed_money }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">引擎心跳</div>
+    <div class="stat-value" style="font-size:19px">{{ summary.bot_heartbeat|dt_bj }}</div>
+    <div class="stat-sub">
+      {% if summary.last_signal_ts %}最近信号 {{ summary.last_signal_ts|dt_bj }}
+      {% else %}还没有目标动作{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>权益曲线 <span class="count">近 48 小时</span></h2>
+  <div class="chart-wrap">
+    <canvas id="equityChart" data-hours="48" height="220"></canvas>
+    <div id="equityEmpty" class="no-data">暂无权益数据</div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>当前持仓 <span class="count">{{ positions|length }}</span>
+    <a class="more" href="/positions">持仓明细 →</a></h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>币种</th><th>方向</th><th>数量</th><th>开仓均价</th><th>标记价</th><th>名义价值</th><th>未实现盈亏</th><th>占权益</th></tr>
+      </thead>
+      <tbody>
+        {% for p in positions %}
+          {% set szi = p.szi|float %}
+          <tr>
+            <td><b>{{ p.coin }}</b></td>
+            <td><span class="pill {{ 'buy' if szi > 0 else 'sell' }}">{{ '多' if szi > 0 else '空' }}</span></td>
+            <td class="mono">{{ p.szi|qty }}</td>
+            <td class="mono">{{ p.avg_entry|price }}</td>
+            <td class="mono">{{ p.mark|price }}</td>
+            <td class="mono">{{ p.notional|money }}</td>
+            <td class="mono {{ 'green' if (p.upnl or 0) >= 0 else 'red' }}">{{ (p.upnl or 0)|signed_money }}</td>
+            <td class="mono muted">
+              {{ ((p.notional or 0) / summary.equity)|pct if summary.equity else '--' }}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="no-data">暂无持仓（目标地址出现符合条件的新动作后会建仓）</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="section">
+    <h2>最近交易 <span class="count">{{ trades|length }}</span>
+      <a class="more" href="/trades">全部交易 →</a></h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>时间</th><th>方向</th><th>币种</th><th>成交价</th><th>数量</th><th>金额</th><th>已实现</th></tr>
+        </thead>
+        <tbody>
+          {% for t in trades %}
+            <tr>
+              <td class="mono">{{ t.ts|dt_bj }}</td>
+              <td><span class="pill {{ 'buy' if t.side == 'BUY' else 'sell' }}">{{ t.side|side_cn }}</span></td>
+              <td>{{ t.coin }}</td>
+              <td class="mono">{{ t.fill_px|price }}</td>
+              <td class="mono">{{ t.delta|qty }}</td>
+              <td class="mono">{{ t.notional|money }}</td>
+              <td class="mono {{ 'green' if (t.realized or 0) >= 0 else 'red' }}">
+                {{ (t.realized or 0)|signed_money }}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="no-data">暂无成交</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>最近信号 <span class="count">{{ signals|length }}</span>
+      <a class="more" href="/signals">全部信号 →</a></h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>时间</th><th>来源</th><th>币种</th><th>目标变化</th><th>跟单变化</th><th>结果</th></tr>
+        </thead>
+        <tbody>
+          {% for s in signals %}
+            <tr>
+              <td class="mono">{{ s.ts|dt_bj }}</td>
+              <td title="{{ s.master or '' }}">{{ (s.book_label or s.master or '执行')|short_title(18) }}</td>
+              <td>{{ s.coin }}</td>
+              <td class="mono">{{ s.prev_szi|qty }} → {{ s.target_szi|qty }}</td>
+              <td class="mono">{{ s.copy_delta|qty }}</td>
+              <td>
+                {% if s.copied %}<span class="pill ok">已跟单</span>
+                {% else %}<span class="pill warn">{{ s.reason|reason_cn }}</span>{% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="no-data">暂无信号</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="two-col">
+  <div class="section">
+    <h2>信号结果统计 <a class="more" href="/signals">全部信号 →</a></h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>结果</th><th>笔数</th><th>目标名义</th></tr></thead>
+        <tbody>
+          {% for r in skips %}
+            <tr>
+              <td>
+                {% if r.copied %}<span class="pill ok">已跟单</span>
+                {% else %}<span class="pill warn">{{ r.reason|reason_cn }}</span>{% endif %}
+              </td>
+              <td class="mono">{{ r.n }}</td>
+              <td class="mono">{{ r.notional|money }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3" class="no-data">暂无信号</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>近 14 天已实现盈亏</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>已实现净</th><th>笔数</th></tr></thead>
+        <tbody>
+          {% for d in daily %}
+            <tr>
+              <td class="mono">{{ d.d }}</td>
+              <td class="mono {{ 'green' if (d.pnl or 0) >= 0 else 'red' }}">{{ (d.pnl or 0)|signed_money }}</td>
+              <td class="mono muted">{{ d.n }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="3" class="no-data">暂无已实现盈亏</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>跟单地址 <span class="count">{{ books|length }}</span>
+    <a class="more" href="/targets">目标持仓明细 →</a></h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>地址</th><th>说明</th><th>权益</th><th>账户数</th><th>目标持仓</th><th>权益更新</th><th>最近轮询</th></tr>
+      </thead>
+      <tbody>
+        {% for b in books %}
+          <tr>
+            <td class="mono" title="{{ b.master }}">{{ b.master|short_addr }}</td>
+            <td>{{ (b.label or '--')|short_title(52) }}</td>
+            <td class="mono">{{ b.equity|money }}</td>
+            <td class="mono">{{ b.accounts }}</td>
+            <td class="mono">{{ b.target_positions }}</td>
+            <td class="mono muted">{{ b.equity_ts|dt_bj }}</td>
+            <td class="mono muted">
+              {{ b.last_poll|dt_bj }}
+              {% if b.stale_accounts %}<span class="pill sell">{{ b.stale_accounts }} 陈旧</span>{% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="no-data">暂无跟单地址</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert info">
+  纸盘模拟说明：使用中间价 ± {{ (cfg.slippage_bps if cfg else 5) }}bps 滑点和
+  {{ (cfg.taker_fee_bps if cfg else 4.5) }}bps 吃单手续费；不连接真实账户、不发送任何订单。
+  实际跟单收益会受延迟、盘口深度和资金费率影响。
+</div>
+
+{% endblock %}

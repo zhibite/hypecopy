@@ -1,0 +1,260 @@
+{
+  "generated_at": "2026-11-28T21:45:00+08:00",
+  "note": "Hyperliquid smart-money watchlist. monitor = master + trading subaccounts. Metrics are USD; turnover = 30d volume / equity. See docs/profitable-addresses.md.",
+  "tiers": {
+    "core": [
+      {
+        "master": "0xd47587702a91731dc1089b5db0932cf820151a91",
+        "monitor": [
+          "0xd47587702a91731dc1089b5db0932cf820151a91",
+          "0xb2f7374b222a930d20e8d556f33228211d1baf9f"
+        ],
+        "label": "long-track low-turnover BTC/HYPE/stock shorts",
+        "metrics": {"equity": 14290329, "pnl_30d": 13504162, "pnl_all": 64325536, "turnover": 0.56, "dd_30d": 1588402, "win_rate": 0.55},
+        "note": "Trades mainly in subaccount mainsub2. Best combination of track record and low turnover."
+      },
+      {
+        "master": "0x15a4f009bb324a3fb9e36137136b201e3fe0dfdb",
+        "monitor": [
+          "0x15a4f009bb324a3fb9e36137136b201e3fe0dfdb",
+          "0xf1b1a8c5f8ef0023875891c2f931acc8df28196e"
+        ],
+        "label": "ETH short + NVDA short via sub",
+        "metrics": {"equity": 58523629, "pnl_30d": 19092955, "pnl_all": 43526094, "turnover": 3.46, "dd_30d": 8715682, "win_rate": 0.58},
+        "note": "Main ETH short ~$49M; sub holds xyz:NVDA short ~$29M. Large USDC buffer."
+      },
+      {
+        "master": "0x4ba3979955f52158c0e4e3378b18985475182ce2",
+        "monitor": [
+          "0x4ba3979955f52158c0e4e3378b18985475182ce2",
+          "0xeced0f0c7ba03f7e583b56104a42a54f2b8e6210"
+        ],
+        "label": "ETH/HYPE shorts in sub 'pm'",
+        "metrics": {"equity": 27304164, "pnl_30d": 9880760, "pnl_all": 13845770, "turnover": 2.62, "dd_30d": 3725784, "win_rate": 0.65},
+        "note": "Main account nearly empty; all size is in subaccount pm. Concentrated ETH short."
+      },
+      {
+        "master": "0x6859da14835424957a1e6b397d8026b1d9ff7e1e",
+        "monitor": ["0x6859da14835424957a1e6b397d8026b1d9ff7e1e"],
+        "label": "BTC-heavy short basket",
+        "metrics": {"equity": 10906293, "pnl_30d": 5479780, "pnl_all": 30558568, "turnover": 3.56, "dd_30d": 1008045, "win_rate": 0.65},
+        "note": "S BTC ~$13.7M at 35x plus ETH/LIT/PURR/SOL/HYPE shorts."
+      },
+      {
+        "master": "0x3fc56e944aa7b1594c85861b2d46a07f82a2c0c1",
+        "monitor": ["0x3fc56e944aa7b1594c85861b2d46a07f82a2c0c1"],
+        "label": "all-short basket, long history",
+        "metrics": {"equity": 3767369, "pnl_30d": 3749686, "pnl_all": 22990576, "turnover": 6.36, "dd_30d": 617079, "win_rate": 0.65},
+        "note": "Small account but very long profitable history. 2000+ weekly fills; filter noise."
+      },
+      {
+        "master": "0x8cc94dc843e1ea7a19805e0cca43001123512b6a",
+        "monitor": ["0x8cc94dc843e1ea7a19805e0cca43001123512b6a"],
+        "label": "ETH short + alt shorts + some longs",
+        "metrics": {"equity": 10046302, "pnl_30d": 5343942, "pnl_all": 23009107, "turnover": 3.14, "dd_30d": 1154416, "win_rate": 0.58},
+        "note": "Mixed book: S ETH ~$6.5M, S STRK/ZRO/ZEC/MON; L DOGE/AVAX under water."
+      },
+      {
+        "master": "0xbe19541903f64af97bcf8436f4d15bf3a56b8bd1",
+        "monitor": ["0xbe19541903f64af97bcf8436f4d15bf3a56b8bd1"],
+        "label": "ultra-low-turnover small-cap shorts",
+        "metrics": {"equity": 16608055, "pnl_30d": 3923437, "pnl_all": 14116009, "turnover": 0.31, "dd_30d": 719702, "win_rate": 0.52},
+        "note": "S HYPE ~$4.2M slightly underwater; huge gains on S LIT/WLD/WLFI/MEGA. 0 fills in last 7d."
+      },
+      {
+        "master": "0xfce053a5e461683454bf37ad66d20344c0e3f4c0",
+        "monitor": ["0xfce053a5e461683454bf37ad66d20344c0e3f4c0"],
+        "label": "ETH short, long history",
+        "metrics": {"equity": 4013551, "pnl_30d": 1434315, "pnl_all": 12372182, "turnover": 5.25, "dd_30d": 506515, "win_rate": 0.65},
+        "note": "S ETH ~$6.6M at 20x, +$2.4M unrealized. Medium-frequency (262 fills/7d)."
+      },
+      {
+        "master": "0x71dfc07de32c2ebf1c4801f4b1c9e40b76d4a23d",
+        "monitor": ["0x71dfc07de32c2ebf1c4801f4b1c9e40b76d4a23d"],
+        "label": "DOXXED - low-turnover BTC/ZEC short",
+        "metrics": {"equity": 3860011, "pnl_30d": 620159, "pnl_all": 11945001, "turnover": 0.48, "dd_30d": 277089, "win_rate": 0.61},
+        "note": "Very light leverage (2x). S BTC ~$1.75M; S ZEC ~$0.79M is underwater. 0 fills in last 7d."
+      },
+      {
+        "master": "0xcf5343ba750a6e30afbb1dadda08bc78f8c8ee11",
+        "monitor": ["0xcf5343ba750a6e30afbb1dadda08bc78f8c8ee11"],
+        "label": "0.14x turnover ETH/NEAR short",
+        "metrics": {"equity": 14657289, "pnl_30d": 6759612, "pnl_all": 7233800, "turnover": 0.14, "dd_30d": 1155721, "win_rate": 0.65},
+        "note": "Almost no trading. S ETH ~$11.1M, S NEAR ~$1.8M. Young account but cleanest low-frequency style."
+      }
+    ],
+    "aggressive": [
+      {
+        "master": "0x45d26f28196d226497130c4bac709d808fed4029",
+        "monitor": ["0x45d26f28196d226497130c4bac709d808fed4029"],
+        "label": "massive profits but HYPE short deep underwater",
+        "metrics": {"equity": 70191652, "pnl_30d": 41872413, "pnl_all": 104072399, "turnover": 0.11, "dd_30d": 6128948, "win_rate": 0.58},
+        "note": "S HYPE ~$27M at entry $28.79, uPnL -$14.5M. Gains driven by S BTC ~$25.7M and S ETH ~$22.9M."
+      },
+      {
+        "master": "0xb695651daa495f59dd2725c6fe98322d8b51a92d",
+        "monitor": ["0xb695651daa495f59dd2725c6fe98322d8b51a92d"],
+        "label": "high-octane BTC + tokenized-stock shorts",
+        "metrics": {"equity": 11153556, "pnl_30d": 39497390, "pnl_all": 43990334, "turnover": 15.88, "dd_30d": 5366998, "win_rate": 0.61},
+        "note": "30d PnL ~3.5x equity. S BTC ~$31.3M plus GOOGL/MU/DRAM/NVDA/CRCL shorts. High leverage."
+      },
+      {
+        "master": "0xdf954bbe619273a56e0cfa90dad8382195dc7d72",
+        "monitor": ["0xdf954bbe619273a56e0cfa90dad8382195dc7d72"],
+        "label": "large ETH+BTC double short",
+        "metrics": {"equity": 59664773, "pnl_30d": 37507929, "pnl_all": 36060956, "turnover": 5.57, "dd_30d": 6771377, "win_rate": 0.61},
+        "note": "S ETH ~$38.4M and S BTC ~$38.1M, both 25-40x. 8925+ fills in 7d."
+      },
+      {
+        "master": "0x218a65e21eddeece7a9df38c6bbdd89f692b7da2",
+        "monitor": ["0x218a65e21eddeece7a9df38c6bbdd89f692b7da2"],
+        "label": "BTC whale short, high conviction",
+        "metrics": {"equity": 23094426, "pnl_30d": 21918924, "pnl_all": 27118720, "turnover": 0.65, "dd_30d": 3802718, "win_rate": 0.65},
+        "note": "S BTC ~$51.3M (+$16.9M), S ETH ~$5.4M. Only 74 fills in 7d. Short history; most profit from last 30d."
+      },
+      {
+        "master": "0x3dc908374e11623d8eb9f07dfc7a2e5e803a54b0",
+        "monitor": ["0x3dc908374e11623d8eb9f07dfc7a2e5e803a54b0"],
+        "label": "all-short basket, very low turnover",
+        "metrics": {"equity": 35672532, "pnl_30d": 19299412, "pnl_all": 20748702, "turnover": 0.44, "dd_30d": 2425760, "win_rate": 0.55},
+        "note": "S SOL ~$15.5M, S ETH ~$6.6M, S HYPE ~$4.7M, S PUMP/BTC/AAVE. 0 fills in 7d. Short history."
+      },
+      {
+        "master": "0xca4903c207a0df58bf37d4bc8bbc5210726f53c8",
+        "monitor": ["0xca4903c207a0df58bf37d4bc8bbc5210726f53c8"],
+        "label": "high-leverage BTC/ETH/SOL shorts",
+        "metrics": {"equity": 14303807, "pnl_30d": 18993228, "pnl_all": 24128460, "turnover": 3.96, "dd_30d": 3266271, "win_rate": 0.58},
+        "note": "S BTC ~$25.5M at 40x, S ETH ~$12.3M at 25x, S SOL ~$4.7M. 4000+ fills in 7d."
+      },
+      {
+        "master": "0xf818fa41af44a1b42ba7433f4ec472be40a2c268",
+        "monitor": [
+          "0xf818fa41af44a1b42ba7433f4ec472be40a2c268",
+          "0x7dde3fc73c58ff0f057d765e9bb69ecd8322131b"
+        ],
+        "label": "tokenized-stock short quant (sub 'Quant')",
+        "metrics": {"equity": 36369470, "pnl_30d": 17794888, "pnl_all": 18728615, "turnover": 3.82, "dd_30d": 6723280, "win_rate": 0.58},
+        "note": "Main PnL in sub Quant: S NVDA/DRAM/NBIS/GOOGL/INTC/MU/IREN/META. Currently ~$3.3M below peak."
+      },
+      {
+        "master": "0xba5d9cc840745aeeeeedac5712e32f13ab8ea352",
+        "monitor": ["0xba5d9cc840745aeeeeedac5712e32f13ab8ea352"],
+        "label": "ETH + oil shorts, 68% daily win rate",
+        "metrics": {"equity": 10905021, "pnl_30d": 13602808, "pnl_all": 12528153, "turnover": 3.04, "dd_30d": 1858497, "win_rate": 0.68},
+        "note": "S ETH ~$10.2M, S BRENTOIL ~$6.2M, S CL ~$4.2M, plus HYPE/BTC/XMR/ZEC shorts."
+      },
+      {
+        "master": "0x484bc1608211d0604bf70bae72792a56884562f8",
+        "monitor": [
+          "0x484bc1608211d0604bf70bae72792a56884562f8",
+          "0x9df286bcee3b6b20eddcbe763ddd3a30ef3bc665"
+        ],
+        "label": "mixed HYPE/stock/alt shorts in sub 2",
+        "metrics": {"equity": 22998864, "pnl_30d": 8009320, "pnl_all": 12001969, "turnover": 3.00, "dd_30d": 2875646, "win_rate": 0.55},
+        "note": "Master -$7.4M this month; sub 2 +$15.4M. Net +$8M. Complex book."
+      },
+      {
+        "master": "0xfb1898bb5955fdd11704e397104c6a0e0725eb17",
+        "monitor": ["0xfb1898bb5955fdd11704e397104c6a0e0725eb17"],
+        "label": "ETH+BTC double short, high leverage",
+        "metrics": {"equity": 4537738, "pnl_30d": 7562758, "pnl_all": 6561132, "turnover": 4.69, "dd_30d": 1108275, "win_rate": 0.61},
+        "note": "S ETH ~$11.4M at 25x, S BTC ~$5.9M at 40x."
+      },
+      {
+        "master": "0x08bf75d17046412ae08c95b6106993f714487872",
+        "monitor": ["0x08bf75d17046412ae08c95b6106993f714487872"],
+        "label": "single ETH short, concentrated",
+        "metrics": {"equity": 3153708, "pnl_30d": 5466642, "pnl_all": 4076088, "turnover": 1.37, "dd_30d": 1157864, "win_rate": 0.58},
+        "note": "Only position: S ETH ~$13.6M at 20x, +$4.8M. 0 fills in 7d."
+      },
+      {
+        "master": "0x5e9eadc22514f35af45de3ea4c3c9e56d21435ee",
+        "monitor": ["0x5e9eadc22514f35af45de3ea4c3c9e56d21435ee"],
+        "label": "single ETH short, new account",
+        "metrics": {"equity": 1757429, "pnl_30d": 3163744, "pnl_all": 473560, "turnover": 0.69, "dd_30d": 745528, "win_rate": 0.65},
+        "note": "S ETH ~$7.55M at 20x, +$0.9M. Short history."
+      },
+      {
+        "master": "0xdfe5195e7cc1a2eca9b0df09d4646472a8c4a402",
+        "monitor": ["0xdfe5195e7cc1a2eca9b0df09d4646472a8c4a402"],
+        "label": "single BTC short, new account",
+        "metrics": {"equity": 2600637, "pnl_30d": 2060581, "pnl_all": 2040183, "turnover": 0.71, "dd_30d": 382144, "win_rate": 0.65},
+        "note": "S BTC ~$4.61M at 20x, +$0.8M. Short history."
+      }
+    ],
+    "watch": [
+      {
+        "master": "0x5f94a51948d2376ad34a6fadfa2544e651b74b96",
+        "monitor": ["0x5f94a51948d2376ad34a6fadfa2544e651b74b96"],
+        "metrics": {"equity": 8735402, "pnl_30d": -191487, "pnl_all": 15296231, "turnover": 0.85, "dd_30d": 1855719, "win_rate": 0.48},
+        "note": "Long-term strong; 30d small drawdown but day +$0.86M / week +$1.61M, recovering."
+      },
+      {
+        "master": "0xceec48581b3145a575508719f45da07dc57fa7ce",
+        "monitor": ["0xceec48581b3145a575508719f45da07dc57fa7ce"],
+        "metrics": {"equity": 14763349, "pnl_30d": -970333, "pnl_all": 16057923, "turnover": 2.16, "dd_30d": 2137308, "win_rate": 0.35},
+        "note": "S HYPE ~$20.3M (+$6.0M). Currently $2.1M below peak; waiting for recovery."
+      },
+      {
+        "master": "0x6df99d59cdada18ade521e05edd5e6a2ec91b734",
+        "monitor": [
+          "0x6df99d59cdada18ade521e05edd5e6a2ec91b734",
+          "0x575087ab0899e40cf3a042a2c38a29d4f9643586",
+          "0xa3b4d5d50ad9b2b72245344dc9d365c0653909bc"
+        ],
+        "metrics": {"equity": 6315935, "pnl_30d": 4511627, "pnl_all": 9996803, "turnover": 2.16, "dd_30d": 974194, "win_rate": 0.65},
+        "note": "Main account nearly empty; BTC shorts in subs Z-BTC1 / Z-BTC2."
+      },
+      {
+        "master": "0xe187055ff406f8cdf59fbae53ec20d4ecd9b771d",
+        "monitor": ["0xe187055ff406f8cdf59fbae53ec20d4ecd9b771d"],
+        "metrics": {"equity": 9707761, "pnl_30d": 3482375, "pnl_all": 853658, "turnover": 2.54, "dd_30d": 486849, "win_rate": 0.68},
+        "note": "S HYPE ~$7.3M + S BTC ~$7.3M; smooth (68% win) but short history."
+      },
+      {
+        "master": "0xf0ae4d359f07fb630a5bcb197ac3beaba4cc2f74",
+        "monitor": ["0xf0ae4d359f07fb630a5bcb197ac3beaba4cc2f74"],
+        "metrics": {"equity": 4656576, "pnl_30d": 2134951, "pnl_all": 2371984, "turnover": 3.18, "dd_30d": 230501, "win_rate": 0.65},
+        "note": "Commodity shorts: BRENTOIL/CL/ZEC/HYPE/XMR. Very low drawdown."
+      },
+      {
+        "master": "0xa20fb0c9e04063eec5be286e9269028d966646fa",
+        "monitor": ["0xa20fb0c9e04063eec5be286e9269028d966646fa"],
+        "metrics": {"equity": 3139527, "pnl_30d": 3310636, "pnl_all": 5071664, "turnover": 2.52, "dd_30d": 365056, "win_rate": 0.61},
+        "note": "Diversified short basket (HYPE/ZRO/NEAR/ONDO/LDO/CRV). DD/return 0.11."
+      },
+      {
+        "master": "0xaea8e3bd369217cc6e3e6abddf0da318fba8e59b",
+        "monitor": ["0xaea8e3bd369217cc6e3e6abddf0da318fba8e59b"],
+        "metrics": {"equity": 2254825, "pnl_30d": 1709851, "pnl_all": 9608547, "turnover": 5.96, "dd_30d": 124921, "win_rate": 0.61},
+        "note": "Many small shorts; DD/return 0.07, smoothest curve in the list."
+      },
+      {
+        "master": "0x91a9cadcd7e36cbe8ff604cb634307d7b7643f70",
+        "monitor": ["0x91a9cadcd7e36cbe8ff604cb634307d7b7643f70"],
+        "metrics": {"equity": 4999300, "pnl_30d": 1414307, "pnl_all": 1723651, "turnover": 0.42, "dd_30d": 358479, "win_rate": 0.58},
+        "note": "S ETH ~$3.9M + S HYPE ~$2.6M; 0 fills in 7d; short history."
+      },
+      {
+        "master": "0x10e14ba2d77263543be1bdb2851b0933ddf4f4bd",
+        "monitor": ["0x10e14ba2d77263543be1bdb2851b0933ddf4f4bd"],
+        "metrics": {"equity": 27250001, "pnl_30d": 3149862, "pnl_all": 5758447, "turnover": 3.10, "dd_30d": 2220651, "win_rate": 0.52},
+        "note": "Rare long-biased book: L BTC ~$14.1M, L GOLD ~$10.0M, L HYPE ~$5.4M. Use as contrarian signal."
+      }
+    ],
+    "reference": [
+      {"master": "0xecb63caa47c7c4e77f60f1ce858cf28dc2b82b00", "label": "HFT/market maker", "metrics": {"pnl_30d": 20914513, "pnl_all": 234452416, "turnover": 435.19}},
+      {"master": "0x7fdafde5cfb5465924316eced2d3715494c517d1", "label": "BobbyBigSize - high-frequency directional", "metrics": {"pnl_30d": 39499727, "pnl_all": 185634247, "turnover": 81.46}},
+      {"master": "0x880ac484a1743862989a441d6d867238c7aa311c", "label": "SilkBtc - HFT, profits withdrawn", "metrics": {"pnl_30d": 2815285, "pnl_all": 123374688, "turnover": 278.88}},
+      {"master": "0x77375a8c9d13bf79afb2a87f1b0ac1dfd5f5bf66", "label": "large mixed book", "metrics": {"pnl_30d": 539506, "pnl_all": 58908958, "turnover": 8.72}},
+      {"master": "0x856c35038594767646266bc7fd68dc26480e910d", "label": "HFT/multi-sub, in drawdown", "metrics": {"pnl_30d": -5116734, "pnl_all": 46037701, "turnover": 55.52}},
+      {"master": "0x7dacca323e44f168494c779bb5e7483c468ef410", "label": "large trader in drawdown, flat now", "metrics": {"pnl_30d": -2649446, "pnl_all": 61602842, "turnover": 4.23}}
+    ],
+    "special": [
+      {"master": "0x6910c590d8503a1f3ef5ea9b64a5d7c7f3b5feda", "label": "tokenized-stock longs", "note": "Long xyz:ANT ~$10.4M + xyz:UNITREE ~$10.3M. Spot USDC and perp accountValue both ~$8.25M: likely double-counted; true equity ~$8.25M."},
+      {"master": "0x88560b720239179d7f3f9e49ca934a4861593d7f", "label": "HYPE spot vs short perp basis", "note": "Hedged; not a directional signal."},
+      {"master": "0x4fd04553468610e5a88a2cffa38e057c954312da", "label": "HYPE basis", "note": "Hedged; not a directional signal."},
+      {"master": "0x8f3c142fb2126d855ad1ef6c13376c7a687d33a6", "label": "UBTC spot vs BTC short basis", "note": "Hedged; not a directional signal."}
+    ]
+  }
+}

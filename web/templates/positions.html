@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}持仓 - HypeCopy 纸盘{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>当前持仓</h1>
+    <div class="page-sub">按币种聚合的纸盘仓位；明细来自各跟单地址的复制账本</div>
+  </div>
+  <div class="head-meta">
+    总权益：<b>{{ summary.equity|money }}</b><br>
+    总敞口：<b>{{ summary.gross|money }}</b> · {{ summary.gross_pct|pct }}
+  </div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">持仓数量</div>
+    <div class="stat-value purple">{{ summary.open_positions }}</div>
+    <div class="stat-sub">多空净名义 {{ summary.net|signed_money }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">未实现盈亏</div>
+    <div class="stat-value {{ 'green' if summary.unrealized >= 0 else 'red' }}">
+      {{ summary.unrealized|signed_money }}
+    </div>
+    <div class="stat-sub">现金 {{ summary.cash|money }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">已实现盈亏</div>
+    <div class="stat-value {{ 'green' if summary.realized >= 0 else 'red' }}">
+      {{ summary.realized|signed_money }}
+    </div>
+    <div class="stat-sub">手续费 {{ summary.fees_paid|money }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">风控状态</div>
+    <div class="stat-value {{ 'red' if summary.halted else 'green' }}" style="font-size:20px">
+      {{ '已暂停' if summary.halted else '正常' }}
+    </div>
+    <div class="stat-sub">{{ summary.halt_reason|reason_cn if summary.halted else '日亏/回撤限额内' }}</div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>持仓汇总 <span class="count">{{ positions|length }}</span></h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>币种</th><th>方向</th><th>数量</th><th>开仓均价</th><th>标记价</th><th>名义价值</th><th>占权益</th><th>未实现盈亏</th><th>更新时间</th></tr>
+      </thead>
+      <tbody>
+        {% for p in positions %}
+          {% set szi = p.szi|float %}
+          <tr>
+            <td><b>{{ p.coin }}</b></td>
+            <td><span class="pill {{ 'buy' if szi > 0 else 'sell' }}">{{ '多' if szi > 0 else '空' }}</span></td>
+            <td class="mono">{{ p.szi|qty }}</td>
+            <td class="mono">{{ p.avg_entry|price }}</td>
+            <td class="mono">{{ p.mark|price }}</td>
+            <td class="mono">{{ p.notional|money }}</td>
+            <td class="mono muted">{{ ((p.notional or 0) / summary.equity)|pct if summary.equity else '--' }}</td>
+            <td class="mono {{ 'green' if (p.upnl or 0) >= 0 else 'red' }}">{{ (p.upnl or 0)|signed_money }}</td>
+            <td class="mono muted">{{ p.updated_at|dt_bj }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="9" class="no-data">暂无持仓</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="section">
+  <h2>复制账本明细 <span class="count">{{ ledger|length }}</span>
+    <a class="more" href="/targets">查看目标持仓 →</a></h2>
+  <div class="page-sub" style="margin-bottom:12px">
+    “目标仓位”是目标地址当前持仓；“我方复制”是自 Bot 启动基线以来复制到该地址名下的部分。
+    标记为“基线前”的仓位不会被复制，只会在目标继续加仓时按新增部分跟单。
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>跟单地址</th><th>账户</th><th>币种</th><th>目标仓位</th><th>我方复制</th><th>状态</th><th>最近信号</th></tr>
+      </thead>
+      <tbody>
+        {% for r in ledger %}
+          <tr>
+            <td title="{{ r.master }}">{{ (r.book_label or r.master)|short_title(28) }}</td>
+            <td>{{ (r.account_label or r.addr)|short_title(18) }}</td>
+            <td><b>{{ r.coin }}</b></td>
+            <td class="mono">{{ r.prev_szi|qty }}</td>
+            <td class="mono {{ 'green' if (r.our_szi or 0) > 0 else 'red' if (r.our_szi or 0) < 0 else '' }}">{{ r.our_szi|qty }}</td>
+            <td>
+              {% if r.blocked %}<span class="pill sell">已屏蔽</span>
+              {% elif r.active %}<span class="pill ok">跟踪中</span>
+              {% elif r.prebaseline %}<span class="pill idle">基线前</span>
+              {% else %}<span class="pill idle">未激活</span>{% endif %}
+            </td>
+            <td class="mono muted">{{ r.last_signal_ts|dt_bj }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="no-data">暂无复制账本（等待目标地址动作）</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

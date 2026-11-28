@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}跟单地址 - HypeCopy 纸盘{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>跟单地址</h1>
+    <div class="page-sub">自选聪明钱的权益、主 DEX 持仓，以及我方复制账本对应的大小</div>
+  </div>
+  <div class="head-meta">
+    纸盘权益：<b>{{ summary.equity|money }}</b><br>
+    目标主 DEX 持仓：<b>{{ targets|length }}</b> 个
+  </div>
+</div>
+
+<div class="section">
+  <h2>地址列表 <span class="count">{{ books|length }}</span></h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>地址</th><th>说明</th><th>总权益</th><th>账户</th><th>目标持仓</th><th>权益更新时间</th><th>最近轮询</th></tr>
+      </thead>
+      <tbody>
+        {% for b in books %}
+          <tr>
+            <td class="mono" title="{{ b.master }}">
+              <a class="market-link" href="https://app.hyperliquid.xyz/explorer/address/{{ b.master }}" target="_blank" rel="noopener noreferrer">{{ b.master|short_addr }}</a>
+            </td>
+            <td>{{ (b.label or '--')|short_title(60) }}</td>
+            <td class="mono">{{ b.equity|money }}</td>
+            <td class="mono">{{ b.accounts }}{% if b.stale_accounts %} <span class="pill sell">{{ b.stale_accounts }} 陈旧</span>{% endif %}</td>
+            <td class="mono">{{ b.target_positions }}</td>
+            <td class="mono muted">{{ b.equity_ts|dt_bj }}</td>
+            <td class="mono muted">{{ b.last_poll|dt_bj }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="no-data">暂无跟单地址</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="section">
+  <h2>目标主 DEX 持仓 <span class="count">{{ targets|length }}</span></h2>
+  <div class="page-sub" style="margin-bottom:12px">
+    只展示主 DEX 加密永续。HIP-3 美股/商品仅计入目标权益，不参与复制。
+    “已复制”为 0 表示该仓位是 Bot 启动前的存量仓位，尚未触发新的加仓信号。
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>目标地址</th><th>账户</th><th>币种</th><th>方向</th><th>目标仓位</th><th>名义价值</th><th>开仓价</th><th>浮盈</th><th>我方复制</th><th>账本状态</th><th>更新</th></tr>
+      </thead>
+      <tbody>
+        {% for t in targets %}
+          {% if loop.first or loop.changed(t.master) %}
+            <tr class="group-row">
+              <td colspan="11">
+                <b>{{ t.book_label or t.master }}</b>
+                <span class="muted mono">{{ t.master }}</span>
+              </td>
+            </tr>
+          {% endif %}
+          {% set szi = t.szi|float %}
+          <tr>
+            <td class="mono" title="{{ t.master }}">{{ t.master|short_addr }}</td>
+            <td title="{{ t.addr }}">{{ (t.account_label or t.addr)|short_title(14) }}</td>
+            <td><b>{{ t.coin }}</b></td>
+            <td><span class="pill {{ 'buy' if szi > 0 else 'sell' }}">{{ '多' if szi > 0 else '空' }}</span></td>
+            <td class="mono">{{ t.szi|qty }}</td>
+            <td class="mono">{{ (t.notional or 0)|money }}</td>
+            <td class="mono">{{ t.entry|price }}</td>
+            <td class="mono {{ 'green' if (t.upnl or 0) >= 0 else 'red' }}">{{ (t.upnl or 0)|signed_money }}</td>
+            <td class="mono {{ 'green' if (t.our_szi or 0) > 0 else 'red' if (t.our_szi or 0) < 0 else 'muted' }}">{{ t.our_szi|qty }}</td>
+            <td>
+              {% if t.blocked %}<span class="pill sell">已屏蔽</span>
+              {% elif t.ledger_active %}<span class="pill ok">跟踪中</span>
+              {% elif t.prebaseline %}<span class="pill idle">基线前</span>
+              {% else %}<span class="pill idle">未激活</span>{% endif %}
+            </td>
+            <td class="mono muted">{{ t.updated_at|dt_bj }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="11" class="no-data">暂无目标持仓数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert info">
+  跟单逻辑：目标仓位占其总权益的比例 × 每个地址 10% 的分配预算 = 我们的目标仓位。
+  只跟随基线之后的新开仓、加仓和减仓；存量仓位不会复制。
+  当多个地址指向同一币种时，复制账本会相加，并受单币/总敞口风控限制。
+</div>
+
+{% endblock %}

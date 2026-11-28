@@ -1,0 +1,43 @@
+{
+  "mode": "paper",
+  "starting_equity_usd": 1000.0,
+  "poll_interval_sec": 20,
+  "equity_refresh_sec": 300,
+  "subaccount_refresh_sec": 3600,
+  "status_interval_sec": 60,
+
+  "taker_fee_bps": 4.5,
+  "slippage_bps": 5.0,
+
+  "allocation_per_address": 0.10,
+  "max_coin_pct": 0.20,
+  "max_gross_pct": 0.60,
+  "max_positions": 5,
+  "min_trade_usd": 10.0,
+
+  "min_target_notional_usd": 20000.0,
+  "min_signal_pct_of_target_equity": 0.01,
+  "min_add_notional_usd": 10000.0,
+  "min_add_pct_of_target_equity": 0.002,
+  "min_coin_day_volume_usd": 5000000.0,
+  "cooldown_sec": 120.0,
+
+  "daily_loss_limit_pct": 0.05,
+  "max_drawdown_pct": 0.20,
+  "flatten_on_halt": true,
+
+  "max_target_equity_age_sec": 900,
+  "max_account_stale_sec": 600,
+  "max_mids_age_sec": 90,
+
+  "watchlist_path": "data/watchlist.json",
+  "tiers": ["core"],
+  "include_discovered_subaccounts": true,
+  "dex": "",
+  "coin_whitelist": [],
+  "coin_blacklist": [],
+
+  "state_path": "runtime/hypecopy.db",
+  "log_path": "runtime/events.jsonl",
+  "api_url": "https://api.hyperliquid.xyz/info"
+}

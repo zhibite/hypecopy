@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}配置 - HypeCopy 纸盘{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>策略配置</h1>
+    <div class="page-sub">当前运行参数（只读）。修改配置后需要重新部署/重启 Bot 与 Web。</div>
+  </div>
+  <div class="head-meta">
+    配置文件：<b>{{ config_path }}</b><br>
+    数据库：<b>{{ db_path }}</b>
+  </div>
+</div>
+
+{% if resume_requested %}
+  <div class="alert ok">
+    恢复请求已写入。Bot 会在下一个轮询周期清除熔断状态，并按目标当前持仓重新建立基线。
+  </div>
+{% endif %}
+
+{% if summary.halted %}
+  <div class="alert warn">
+    当前处于风控暂停状态：<b>{{ summary.halt_reason|reason_cn }}</b>。
+    恢复后 Bot 会重新基线化所有地址的存量仓位，只跟随之后的新动作。
+    <form method="post" action="/actions/resume" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn btn-primary btn-sm" type="submit">恢复跟单</button>
+    </form>
+  </div>
+{% endif %}
+
+<div class="config-group">
+  <h2><span class="dot"></span>运行</h2>
+  <div class="config-grid">
+    <div class="field"><label>模式</label><div class="config-value">paper（纸盘）</div><div class="help">不签名、不下单，仅模拟成交</div></div>
+    <div class="field"><label>初始资金</label><div class="config-value">{{ cfg.get('starting_equity_usd', 0)|money }}</div><div class="help">重置数据库后生效</div></div>
+    <div class="field"><label>轮询间隔</label><div class="config-value">{{ cfg.get('poll_interval_sec', 0)|num(0) }} 秒</div><div class="help">主 DEX 持仓轮询</div></div>
+    <div class="field"><label>权益刷新</label><div class="config-value">{{ cfg.get('equity_refresh_sec', 0)|num(0) }} 秒</div><div class="help">现货 + 全部 DEX 的权益刷新</div></div>
+    <div class="field"><label>地址分级</label><div class="config-value">{{ cfg.get('tiers', [])|join(', ') }}</div><div class="help">来自 watchlist.json 的 tier</div></div>
+    <div class="field"><label>子账户自动发现</label><div class="config-value">{{ '开启' if cfg.get('include_discovered_subaccounts') else '关闭' }}</div><div class="help">每小时刷新一次 subAccounts</div></div>
+  </div>
+</div>
+
+<div class="config-group">
+  <h2><span class="dot"></span>仓位与执行假设</h2>
+  <div class="config-grid">
+    <div class="field"><label>每个地址分配</label><div class="config-value">{{ ((cfg.get('allocation_per_address', 0) or 0) * 100)|num(1) }}%</div><div class="help">每个跟单地址占我们权益的最大预算</div></div>
+    <div class="field"><label>单币上限</label><div class="config-value">{{ ((cfg.get('max_coin_pct', 0) or 0) * 100)|num(1) }}%</div><div class="help">单一币种名义价值 / 权益</div></div>
+    <div class="field"><label>总敞口上限</label><div class="config-value">{{ ((cfg.get('max_gross_pct', 0) or 0) * 100)|num(1) }}%</div><div class="help">全部持仓名义价值 / 权益</div></div>
+    <div class="field"><label>最大持仓数</label><div class="config-value">{{ cfg.get('max_positions', 0) }}</div><div class="help">超过后新币种信号会被屏蔽</div></div>
+    <div class="field"><label>最小下单额</label><div class="config-value">{{ cfg.get('min_trade_usd', 0)|money }}</div><div class="help">Hyperliquid 最小订单约 $10</div></div>
+    <div class="field"><label>手续费 / 滑点</label><div class="config-value">{{ cfg.get('taker_fee_bps', 0) }} / {{ cfg.get('slippage_bps', 0) }} bps</div><div class="help">纸盘模拟假设</div></div>
+  </div>
+</div>
+
+<div class="config-group">
+  <h2><span class="dot"></span>信号过滤</h2>
+  <div class="config-grid">
+    <div class="field"><label>新仓最小名义</label><div class="config-value">{{ cfg.get('min_target_notional_usd', 0)|money }}</div><div class="help">目标新仓低于此值忽略</div></div>
+    <div class="field"><label>新仓最小占比</label><div class="config-value">{{ ((cfg.get('min_signal_pct_of_target_equity', 0) or 0) * 100)|num(2) }}%</div><div class="help">目标仓位 / 目标总权益</div></div>
+    <div class="field"><label>加仓最小名义</label><div class="config-value">{{ cfg.get('min_add_notional_usd', 0)|money }}</div><div class="help">目标加仓低于此值忽略</div></div>
+    <div class="field"><label>加仓最小占比</label><div class="config-value">{{ ((cfg.get('min_add_pct_of_target_equity', 0) or 0) * 100)|num(2) }}%</div><div class="help">加仓名义 / 目标总权益</div></div>
+    <div class="field"><label>币种最低日成交</label><div class="config-value">{{ cfg.get('min_coin_day_volume_usd', 0)|money }}</div><div class="help">低于此值的币种不跟</div></div>
+    <div class="field"><label>同币冷却</label><div class="config-value">{{ cfg.get('cooldown_sec', 0)|num(0) }} 秒</div><div class="help">防止连续调仓造成来回打</div></div>
+  </div>
+</div>
+
+<div class="config-group">
+  <h2><span class="dot"></span>风控</h2>
+  <div class="config-grid">
+    <div class="field"><label>日亏损熔断</label><div class="config-value">{{ ((cfg.get('daily_loss_limit_pct', 0) or 0) * 100)|num(1) }}%</div><div class="help">按 UTC 日计算</div></div>
+    <div class="field"><label>最大回撤熔断</label><div class="config-value">{{ ((cfg.get('max_drawdown_pct', 0) or 0) * 100)|num(1) }}%</div><div class="help">从峰值权益计算</div></div>
+    <div class="field"><label>熔断时强平</label><div class="config-value">{{ '开启' if cfg.get('flatten_on_halt') else '关闭' }}</div><div class="help">纸盘会按标记价平掉全部仓位</div></div>
+    <div class="field"><label>行情过期保护</label><div class="config-value">{{ cfg.get('max_mids_age_sec', 0)|num(0) }} 秒</div><div class="help">行情过期时停止下单</div></div>
+    <div class="field"><label>目标权益过期</label><div class="config-value">{{ cfg.get('max_target_equity_age_sec', 0)|num(0) }} 秒</div><div class="help">权益过期时跳过该地址信号</div></div>
+    <div class="field"><label>账户数据过期</label><div class="config-value">{{ cfg.get('max_account_stale_sec', 0)|num(0) }} 秒</div><div class="help">超时后恢复会重新基线化</div></div>
+  </div>
+</div>
+
+<div class="config-group">
+  <h2><span class="dot"></span>标的范围</h2>
+  <div class="config-grid">
+    <div class="field"><label>DEX</label><div class="config-value">{{ cfg.get('dex', '') or 'main' }}</div><div class="help">v1 仅主 DEX</div></div>
+    <div class="field"><label>币种白名单</label><div class="config-value">{{ cfg.get('coin_whitelist', [])|join(', ') or '（空：全部）' }}</div><div class="help">非空时只跟这些币</div></div>
+    <div class="field"><label>币种黑名单</label><div class="config-value">{{ cfg.get('coin_blacklist', [])|join(', ') or '（空）' }}</div><div class="help">永远不跟这些币</div></div>
+    <div class="field"><label>行情 API</label><div class="config-value" style="word-break:break-all">{{ cfg.get('api_url', '') }}</div><div class="help">只读 info 接口</div></div>
+  </div>
+</div>
+
+<details class="section">
+  <summary><b>原始配置 JSON</b></summary>
+  <pre class="config-json">{{ cfg|tojson(indent=2) }}</pre>
+</details>
+
+{% endblock %}

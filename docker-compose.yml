@@ -1,0 +1,37 @@
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "cli", "run", "--config", "/app/config.paper.json"]
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - hypecopy-runtime:/app/runtime
+    # Bot has no network port; it only calls the public Hyperliquid info API.
+
+  web:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "web"]
+    environment:
+      WEB_PORT: "8043"
+      WEB_USERNAME: "${WEB_USERNAME:-admin}"
+      WEB_PASSWORD: "${WEB_PASSWORD:-hypecopy@4321}"
+      WEB_SESSION_TTL_S: "${WEB_SESSION_TTL_S:-604800}"
+      HYPECOPY_DB_PATH: /app/runtime/hypecopy.db
+      HYPECOPY_CONFIG_PATH: /app/config.paper.json
+    expose:
+      - "8043"
+    depends_on:
+      - bot
+    volumes:
+      - hypecopy-runtime:/app/runtime
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8043/api/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  hypecopy-runtime:

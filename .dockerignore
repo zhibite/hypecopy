@@ -1,0 +1,16 @@
+.git
+.pytest_cache
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+*.pem
+.env
+.venv
+venv
+docs
+scripts
+tests
+reports
+data/*
+!data/watchlist.json

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}HypeCopy 纸盘{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<nav>
+  <span class="brand">HypeCopy</span>
+  <a href="/" class="{{ 'active' if page == 'dashboard' else '' }}">控制台</a>
+  <a href="/positions" class="{{ 'active' if page == 'positions' else '' }}">持仓</a>
+  <a href="/trades" class="{{ 'active' if page == 'trades' else '' }}">交易记录</a>
+  <a href="/signals" class="{{ 'active' if page == 'signals' else '' }}">跟单信号</a>
+  <a href="/targets" class="{{ 'active' if page == 'targets' else '' }}">跟单地址</a>
+  <a href="/config" class="{{ 'active' if page == 'config' else '' }}">配置</a>
+  <div class="nav-right">
+    <span class="mode-badge mode-paper">纸盘 PAPER</span>
+    <span class="live-dot {{ '' if bot_online else 'offline' }}"></span>
+    <span>{{ '引擎在线' if bot_online else '引擎离线' }}</span>
+    <span id="clock" class="mono">{{ now_bj }}</span>
+    <span class="nav-user">{{ username }}</span>
+    <form method="post" action="/logout" class="logout-form">
+      <button type="submit" class="link-btn">退出</button>
+    </form>
+  </div>
+</nav>
+
+<div class="container">
+{% block content %}{% endblock %}
+</div>
+
+<footer>
+  HypeCopy · 纸盘跟单 · 时间为北京时间 (UTC+8)
+  {% if bot_heartbeat %} · 引擎心跳 {{ bot_heartbeat|dt_bj }}{% endif %}
+</footer>
+
+<script src="/static/app.js?v={{ asset_version }}"></script>
+</body>
+</html>
