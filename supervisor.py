@@ -45,6 +45,7 @@ def _stop(procs: list[tuple[str, subprocess.Popen]]) -> None:
 
 
 def main() -> None:
+    global _stopping
     signal.signal(signal.SIGTERM, _handle_signal)
     signal.signal(signal.SIGINT, _handle_signal)
 
