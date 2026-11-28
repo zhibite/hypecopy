@@ -14,7 +14,14 @@ BJ = timezone(timedelta(hours=8))
 PROJECT_DIR = Path(
     os.environ.get("HYPECOPY_PROJECT_DIR", Path(__file__).resolve().parents[1])
 )
-DB_PATH = Path(os.environ.get("HYPECOPY_DB_PATH", PROJECT_DIR / "data" / "hypecopy.db"))
+
+
+def default_db_path() -> Path:
+    """Must match config.paper.json's runtime state path."""
+    return PROJECT_DIR / "runtime" / "hypecopy.db"
+
+
+DB_PATH = Path(os.environ.get("HYPECOPY_DB_PATH") or default_db_path())
 CONFIG_PATH = Path(
     os.environ.get("HYPECOPY_CONFIG_PATH", PROJECT_DIR / "config.paper.json")
 )

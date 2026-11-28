@@ -27,7 +27,7 @@
 {% if not summary.bot_online %}
   <div class="alert warn">
     引擎心跳已停止（最后心跳：{{ summary.bot_heartbeat|dt_bj }}）。
-    请检查容器 <code>hypecopy-bot</code> 是否在运行，或查看 Bot 日志。
+    请检查 Bot 容器/进程是否在运行，或查看 Bot 日志。
   </div>
 {% endif %}
 
