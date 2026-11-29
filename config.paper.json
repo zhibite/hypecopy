@@ -1,6 +1,6 @@
 {
   "mode": "paper",
-  "starting_equity_usd": 1000.0,
+  "starting_equity_usd": 100000.0,
   "poll_interval_sec": 20,
   "equity_refresh_sec": 300,
   "subaccount_refresh_sec": 3600,
@@ -13,13 +13,13 @@
   "max_coin_pct": 0.20,
   "max_gross_pct": 0.60,
   "max_positions": 5,
-  "min_trade_usd": 10.0,
+  "min_trade_usd": 1.0,
 
   "min_target_notional_usd": 20000.0,
   "min_signal_pct_of_target_equity": 0.01,
   "min_add_notional_usd": 10000.0,
   "min_add_pct_of_target_equity": 0.002,
-  "min_coin_day_volume_usd": 5000000.0,
+  "min_coin_day_volume_usd": 500000.0,
   "cooldown_sec": 120.0,
 
   "daily_loss_limit_pct": 0.05,
