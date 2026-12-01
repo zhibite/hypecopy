@@ -171,6 +171,7 @@ class HyperliquidStream:
         with self._lock:
             changed = self._connected != value
             self._connected = value
+            accounts = len(self._accounts)
             if not value:
                 # Never let pre-disconnect snapshots look current.
                 self._positions.clear()
@@ -179,7 +180,10 @@ class HyperliquidStream:
                 self._mids = {}
                 self._mids_ts = 0.0
         if changed:
-            self._on_log("ws_connected" if value else "ws_disconnected")
+            if value:
+                self._on_log("ws_connected", accounts=accounts)
+            else:
+                self._on_log("ws_disconnected")
 
     def _loop(self, ws: Any) -> None:
         subscribed: set[tuple[str, str]] = set()
@@ -244,15 +248,22 @@ class HyperliquidStream:
                 return
             positions, perp_by_dex = parse_all_dexs(data)
             with self._lock:
+                first = addr not in self._positions
                 self._positions[addr] = positions
                 self._perp_by_dex[addr] = perp_by_dex
+            if first:
+                self._on_log("ws_snapshot", user=addr,
+                             channel="allDexsClearinghouseState")
         elif channel == "spotState":
             addr = str(data.get("user") or "").lower()
             if not addr:
                 return
             balances = parse_spot(data)
             with self._lock:
+                first = addr not in self._spot
                 self._spot[addr] = balances
+            if first:
+                self._on_log("ws_snapshot", user=addr, channel="spotState")
         elif channel == "allMids":
             mids = parse_mids(data)
             with self._lock:

@@ -1048,6 +1048,16 @@ class Engine:
                 f"entry={float(row['avg_entry']):.6g} mark={float(row['mark']):.6g} "
                 f"notional=${float(row['notional']):,.2f} upnl=${float(row['upnl']):+,.2f}"
             )
+        if self.stream is not None:
+            tasks = self._account_tasks()
+            ready = sum(
+                1 for _, addr, _, _ in tasks
+                if self.stream.positions(addr) is not None
+            )
+            self._say(
+                f"  ws: connected={self.stream.connected()} "
+                f"position_snapshots={ready}/{len(tasks)}"
+            )
 
     def run_forever(self) -> None:
         def stop(_signum: int, _frame: Any) -> None:
