@@ -994,7 +994,7 @@ class Engine:
             sleep_for = max(0.0, self.cfg.poll_interval_sec - elapsed)
             deadline = time.time() + sleep_for
             while not self._stop and time.time() < deadline:
-                time.sleep(min(0.5, deadline - time.time()))
+                time.sleep(min(0.5, max(0.0, deadline - time.time())))
         self._persist()
         self._flush_signals()
         self._say("engine stopped")
