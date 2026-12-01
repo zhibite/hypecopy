@@ -82,13 +82,19 @@ class FakeStream:
         return self._connected
 
     def positions(self, addr):
+        if addr not in self.accounts:
+            return None
         data = self.positions_by_addr.get(addr)
         return dict(data) if data is not None else None
 
     def perp_by_dex(self, addr):
+        if addr not in self.accounts:
+            return None
         return {"": BOOK_EQUITY}
 
     def spot_balances(self, addr):
+        if addr not in self.accounts:
+            return None
         return []
 
     def mids(self):
@@ -263,6 +269,32 @@ class EngineEndToEndTests(unittest.TestCase):
         finally:
             conn.close()
         self.assertEqual(calls, {"clearinghouse": 0, "mids": 0})
+
+    def test_stream_cap_leaves_overflow_on_rest(self):
+        stream = FakeStream(self.api)
+        stream.positions_by_addr[MASTER] = {
+            "ETH": {
+                "szi": -100.0,
+                "entry": PRICE,
+                "notional": 100 * PRICE,
+                "upnl": 0.0,
+            }
+        }
+        self.engine.stream = stream
+        self.engine.cfg.ws_max_users = 0
+
+        calls = {"clearinghouse": 0}
+        real_clearinghouse = self.api.clearinghouse_state
+
+        def counting_clearinghouse(*args, **kwargs):
+            calls["clearinghouse"] += 1
+            return real_clearinghouse(*args, **kwargs)
+
+        self.api.clearinghouse_state = counting_clearinghouse
+
+        self.engine.startup()
+        self.assertEqual(stream.accounts, set())
+        self.assertGreater(calls["clearinghouse"], 0)
 
 
 if __name__ == "__main__":

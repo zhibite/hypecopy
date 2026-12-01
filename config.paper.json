@@ -41,5 +41,6 @@
   "log_path": "runtime/events.jsonl",
   "api_url": "https://api.hyperliquid.xyz/info",
   "ws_enabled": true,
-  "ws_url": "wss://api.hyperliquid.xyz/ws"
+  "ws_url": "wss://api.hyperliquid.xyz/ws",
+  "ws_max_users": 10
 }

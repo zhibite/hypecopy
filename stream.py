@@ -7,11 +7,14 @@ The engine prefers pushed state over REST polling:
   * ``spotState`` — spot balances for one user
   * ``allMids`` — global mid prices
 
-Each account needs two subscriptions, so a 17-account deployment opens 35
-subscriptions.  Hyperliquid caps new subscriptions at 30 per minute, so they
-are staggered; until an account's snapshot arrives the engine falls back to
-REST (see ``Engine.poll_targets``).  On disconnect the cached snapshot is
-dropped so the engine never treats pre-disconnect data as current.
+Hyperliquid documents at most 10 unique users per IP across user-scoped WS
+subscriptions (the server currently tolerates 15), so the engine points the
+stream only at its most important accounts and leaves the rest on REST
+polling.  Each tracked account needs two subscriptions plus one global
+``allMids`` subscription; new subscriptions are capped at 30 per minute, so
+they are staggered.  Until an account's snapshot arrives the engine falls
+back to REST (see ``Engine.poll_targets``).  On disconnect the cached
+snapshot is dropped so pre-disconnect data is never treated as current.
 """
 
 from __future__ import annotations

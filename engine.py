@@ -120,6 +120,7 @@ class Engine:
         self._stop = False
         self._startup_done = False
         self._logged_stale_books: set[str] = set()
+        self._ws_selected: set[str] = set()
 
     # ------------------------------------------------------------------ setup
     def _new_state(self) -> dict[str, Any]:
@@ -299,8 +300,40 @@ class Engine:
         return tasks
 
     def _sync_stream_accounts(self) -> None:
-        if self.stream is not None:
-            self.stream.set_accounts(addr for _, addr, _, _ in self._account_tasks())
+        """Point the WS stream at the most important accounts.
+
+        Hyperliquid allows at most 10 unique users per IP on WebSocket
+        subscriptions, so overflow accounts stay on REST polling.  Prefer
+        accounts we currently copy, then recently active ones, then masters.
+        """
+        if self.stream is None:
+            return
+        tasks = self._account_tasks()
+        activity = self.store.recent_signal_ts_by_addr(int(time.time()) - 86_400)
+
+        def priority(task: tuple[str, str, dict[str, Any], dict[str, Any]]):
+            master, addr, _acct, book = task
+            ledger = book["ledger"].get(addr, {})
+            copied = any(
+                float(entry.get("our_szi", 0.0)) != 0.0
+                for entry in ledger.values()
+            )
+            return (
+                1 if copied else 0,
+                activity.get(addr, 0),
+                1 if addr == master else 0,
+                addr,
+            )
+
+        limit = max(0, int(self.cfg.ws_max_users))
+        selected = [addr for _, addr, _, _ in sorted(tasks, key=priority, reverse=True)[:limit]]
+        if set(selected) != self._ws_selected:
+            self._ws_selected = set(selected)
+            self._log(
+                "ws_accounts", tracked=len(selected), total=len(tasks),
+                rest=len(tasks) - len(selected),
+            )
+        self.stream.set_accounts(selected)
 
     def poll_targets(self, now: float | None = None) -> dict[str, dict[str, dict[str, float]]]:
         now = now or time.time()
@@ -1056,7 +1089,8 @@ class Engine:
             )
             self._say(
                 f"  ws: connected={self.stream.connected()} "
-                f"position_snapshots={ready}/{len(tasks)}"
+                f"tracked={len(self._ws_selected)}/{len(tasks)} "
+                f"snapshots={ready}/{len(tasks)}"
             )
 
     def run_forever(self) -> None:

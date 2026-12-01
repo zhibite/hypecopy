@@ -399,6 +399,18 @@ class Store:
                 ),
             )
 
+    def recent_signal_ts_by_addr(self, since: int) -> dict[str, int]:
+        """Latest signal timestamp per target account since ``since``."""
+        try:
+            rows = self.conn.execute(
+                "SELECT addr, MAX(ts) FROM signals"
+                " WHERE ts >= ? AND addr IS NOT NULL GROUP BY addr",
+                (int(since),),
+            ).fetchall()
+        except sqlite3.Error:
+            return {}
+        return {str(row[0]).lower(): int(row[1]) for row in rows}
+
     def record_signals(self, rows: list[dict[str, Any]]) -> None:
         if not rows:
             return

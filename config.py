@@ -60,6 +60,9 @@ class Config:
     api_url: str = "https://api.hyperliquid.xyz/info"
     ws_enabled: bool = False
     ws_url: str = "wss://api.hyperliquid.xyz/ws"
+    # Hyperliquid documents at most 10 unique users per IP across user-scoped
+    # WebSocket subscriptions.  Accounts beyond this stay on REST polling.
+    ws_max_users: int = 10
 
     # set by load(); not read from the JSON file
     base_dir: str = ""
