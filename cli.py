@@ -92,11 +92,69 @@ def _cmd_reset(cfg: Config, yes: bool) -> None:
     print("next run will start a fresh paper account")
 
 
+def _cmd_scout(cfg: Config, days: int | None, equity: float | None,
+               tiers: str, addresses: str) -> None:
+    import scout
+
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")
+        except Exception:  # noqa: BLE001 - older Windows consoles may refuse
+            pass
+    tier_list = [t.strip() for t in (tiers or "").split(",") if t.strip()]
+    candidates = scout.load_watchlist(cfg, tier_list or cfg.tiers)
+    candidates += scout.custom_candidates(scout.parse_addresses(addresses))
+    if not candidates:
+        print("no candidates: watchlist is empty and --addresses had no 0x address")
+        return
+
+    def progress(status: dict) -> None:
+        if status.get("finished_at") and not status.get("running"):
+            return
+        print(
+            f"[scout] {status.get('done', 0)}/{status.get('total', 0)} "
+            f"{status.get('current') or ''}",
+            file=sys.stderr, flush=True,
+        )
+
+    status = scout.run_scout(cfg, candidates, days, equity, progress=progress)
+    if status.get("error"):
+        print(f"scout error: {status['error']}")
+        return
+    conn = scout.connect(cfg)
+    try:
+        rows = conn.execute(
+            "SELECT addr, label, score, status, error, metrics_json"
+            " FROM results ORDER BY score DESC, updated_at DESC"
+        ).fetchall()
+    finally:
+        conn.close()
+    print(f"{'score':>8} {'return':>9} {'maxDD':>9} {'liq':>4} {'copies':>7}  wallet")
+    for row in rows:
+        try:
+            metrics = json.loads(row["metrics_json"] or "{}")
+        except ValueError:
+            metrics = {}
+        flags = ",".join(metrics.get("flags") or [])
+        label = (row["label"] or "")[:34]
+        print(
+            f"{float(row['score']):>8.2f} {float(metrics.get('return_pct') or 0):>8.2f}% "
+            f"{float(metrics.get('max_drawdown_pct') or 0):>8.2f}% "
+            f"{int(metrics.get('liquidations') or 0):>4d} "
+            f"{int(metrics.get('copies') or 0):>7d}  {row['addr'][:10]}… {label} {flags}"
+        )
+    print(f"\nscout db: {scout.db_path(cfg)}")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="hypecopy")
-    parser.add_argument("command", choices=["run", "once", "status", "resume", "reset"])
+    parser.add_argument("command", choices=["run", "once", "status", "resume", "reset", "scout"])
     parser.add_argument("--config", default="config.paper.json")
     parser.add_argument("--yes", action="store_true")
+    parser.add_argument("--days", type=int, default=None)
+    parser.add_argument("--equity", type=float, default=None)
+    parser.add_argument("--tiers", default="")
+    parser.add_argument("--addresses", default="")
     args = parser.parse_args(argv)
 
     cfg = Config.load(args.config)
@@ -111,6 +169,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"resumed at {iso_utc()}")
     elif args.command == "reset":
         _cmd_reset(cfg, args.yes)
+    elif args.command == "scout":
+        _cmd_scout(cfg, args.days, args.equity, args.tiers, args.addresses)
 
 
 if __name__ == "__main__":

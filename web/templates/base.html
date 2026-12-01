@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/static/style.css?v={{ asset_version }}">
 {% block head %}{% endblock %}
 </head>
-<body>
+<body data-page="{{ page }}">
 <nav>
   <span class="brand">HypeCopy</span>
   <a href="/" class="{{ 'active' if page == 'dashboard' else '' }}">控制台</a>
@@ -15,6 +15,7 @@
   <a href="/trades" class="{{ 'active' if page == 'trades' else '' }}">交易记录</a>
   <a href="/signals" class="{{ 'active' if page == 'signals' else '' }}">跟单信号</a>
   <a href="/targets" class="{{ 'active' if page == 'targets' else '' }}">跟单地址</a>
+  <a href="/scout" class="{{ 'active' if page == 'scout' else '' }}">Scout 回放</a>
   <a href="/config" class="{{ 'active' if page == 'config' else '' }}">配置</a>
   <div class="nav-right">
     <span class="mode-badge mode-paper">纸盘 PAPER</span>

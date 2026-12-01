@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 import time
 import urllib.parse
@@ -19,6 +20,9 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+
+from config import Config
+import scout
 
 from . import auth, queries
 
@@ -164,6 +168,75 @@ def _reason_cn(value: Any) -> str:
     return REASON_CN.get(str(value), str(value))
 
 
+SCOUT_REASON_CN = {
+    "max_positions": "持仓数上限",
+    "coin_cap": "单币上限",
+    "gross_cap": "总敞口上限",
+    "below_min_trade": "低于最小下单额",
+    "below_min_trade_after_cap": "限额后低于最小额",
+    "below_min_trade_after_rounding": "取整后低于最小额",
+    "below_size_grid": "低于数量精度",
+    "margin_room": "保证金不足",
+    "cooldown": "冷却中",
+    "no_mid": "无价格",
+    "unknown_coin": "未知币种",
+    "no_action": "无动作",
+    "open_ignored_small": "新仓低于信号阈值",
+    "add_ignored_small": "加仓低于信号阈值",
+    "activate_ignored_small": "仓位仍低于阈值",
+    "reduce_ignored_prebaseline": "存量减仓（未跟）",
+    "close_ignored_prebaseline": "存量平仓（未跟）",
+    "flip_ignored_small": "反手低于信号阈值",
+    "blocked": "已屏蔽",
+}
+
+
+def _scout_reason_cn(value: Any) -> str:
+    return SCOUT_REASON_CN.get(str(value or ""), str(value or ""))
+
+
+SCOUT_FLAG_CN = {
+    "liquidated": "模拟强平",
+    "too_few_trades": "样本不足",
+    "no_fills": "窗口内无成交",
+    "inactive": "近 7 天不活跃",
+    "no_candles": "缺 K 线",
+    "dropped_fills": "部分成交缺 startPosition",
+    "equity_depleted": "模拟权益耗尽",
+    "error": "回放失败",
+}
+
+
+def _scout_flag_cn(value: Any) -> str:
+    return SCOUT_FLAG_CN.get(str(value or ""), str(value or ""))
+
+
+def _score_class(value: Any) -> str:
+    try:
+        score = float(value)
+    except (TypeError, ValueError):
+        return "muted"
+    if score >= 0:
+        return "green"
+    if score <= -150:
+        return "red"
+    return "orange"
+
+
+SCOUT_ACTION_CN = {
+    "open": "开仓",
+    "add": "加仓",
+    "reduce": "减仓",
+    "close": "平仓",
+    "flip": "反手",
+    "liquidation": "强平",
+}
+
+
+def _scout_action_cn(value: Any) -> str:
+    return SCOUT_ACTION_CN.get(str(value or ""), str(value or ""))
+
+
 templates.env.filters.update({
     "num": _num,
     "qty": _qty,
@@ -177,6 +250,10 @@ templates.env.filters.update({
     "short_title": _short_title,
     "side_cn": _side_cn,
     "reason_cn": _reason_cn,
+    "scout_reason_cn": _scout_reason_cn,
+    "scout_flag_cn": _scout_flag_cn,
+    "scout_action_cn": _scout_action_cn,
+    "score_class": _score_class,
 })
 
 
@@ -210,6 +287,13 @@ async def _headers(request: Request, call_next):  # type: ignore[no-untyped-def]
 def _load_cfg() -> dict[str, Any] | None:
     try:
         return json.loads(queries.CONFIG_PATH.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _app_config() -> Config | None:
+    try:
+        return Config.load(str(queries.CONFIG_PATH))
     except Exception:  # noqa: BLE001
         return None
 
@@ -436,6 +520,97 @@ def targets_page(request: Request):
     )
 
 
+@app.get("/scout", response_class=HTMLResponse)
+def scout_page(request: Request, started: str = "", busy: str = "",
+               error: str = ""):
+    redirect = _login_redirect(request)
+    if redirect:
+        return redirect
+    session = auth.current_session(request)
+    conn = queries.connect_scout()
+    try:
+        results = queries.scout_results(conn)
+        status = queries.scout_status(conn)
+    finally:
+        queries.close(conn)
+    return _render(
+        request, "scout.html", "scout", results=results,
+        summary=queries.scout_summary(results), status=status,
+        cfg=_app_config(), csrf=session.csrf if session else "",
+        started=bool(started), busy=bool(busy), error=error,
+    )
+
+
+@app.post("/scout/run")
+def scout_run(request: Request, csrf: str = Form(""), source: str = Form("core"),
+              window_days: str = Form("30"), sim_equity: str = Form("10000"),
+              addresses: str = Form("")):
+    session = auth.current_session(request)
+    if session is None:
+        return RedirectResponse("/login?next=/scout", status_code=302)
+    if not secrets.compare_digest(str(csrf or ""), session.csrf):
+        raise HTTPException(status_code=400, detail="CSRF 校验失败，请刷新页面重试")
+    cfg = _app_config()
+    if cfg is None:
+        raise HTTPException(status_code=500, detail="配置文件无法加载")
+    try:
+        days = int(window_days)
+        equity = float(sim_equity)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="天数或模拟权益格式不正确")
+    days = max(1, min(90, days))
+    if equity <= 0:
+        raise HTTPException(status_code=400, detail="模拟权益必须大于 0")
+    if source not in ("core", "all", "custom"):
+        source = "core"
+    candidates: list[dict[str, Any]] = []
+    if source == "core":
+        candidates = scout.load_watchlist(cfg, cfg.tiers)
+    elif source == "all":
+        candidates = scout.load_watchlist(cfg, ["*"])
+    candidates += scout.custom_candidates(scout.parse_addresses(addresses))
+    seen: set[str] = set()
+    unique: list[dict[str, Any]] = []
+    for row in candidates:
+        if row["addr"] in seen:
+            continue
+        seen.add(row["addr"])
+        unique.append(row)
+    if not unique:
+        return RedirectResponse("/scout?error=no_candidates", status_code=303)
+    ok = scout.start_background_run(cfg, unique, days, equity)
+    return RedirectResponse(
+        "/scout?started=1" if ok else "/scout?busy=1", status_code=303,
+    )
+
+
+@app.get("/scout/{address}", response_class=HTMLResponse)
+def scout_detail(request: Request, address: str):
+    redirect = _login_redirect(request)
+    if redirect:
+        return redirect
+    addr = address.lower()
+    if not re.fullmatch(r"0x[0-9a-f]{40}", addr):
+        raise HTTPException(status_code=404, detail="地址格式不正确")
+    conn = queries.connect_scout()
+    try:
+        result = queries.scout_result(conn, addr)
+        status = queries.scout_status(conn)
+    finally:
+        queries.close(conn)
+    curve = (result or {}).get("curve") or []
+    step = max(1, len(curve) // 120)
+    curve_rows = curve[::step][:120]
+    if curve and (not curve_rows or curve_rows[-1] != curve[-1]):
+        curve_rows.append(curve[-1])
+    trades = (result or {}).get("trades") or []
+    return _render(
+        request, "scout_detail.html", "scout", result=result, address=addr,
+        curve=curve, curve_rows=curve_rows, trades=trades[-100:],
+        status=status, cfg=_app_config(),
+    )
+
+
 @app.get("/config", response_class=HTMLResponse)
 def config_page(request: Request, resume_requested: str = ""):
     redirect = _login_redirect(request)
@@ -471,6 +646,21 @@ def action_resume(request: Request, csrf: str = Form("")):
 # ---------------------------------------------------------------------------
 # JSON API
 # ---------------------------------------------------------------------------
+
+@app.get("/api/scout/status")
+def api_scout_status(request: Request):
+    _require_api(request)
+    conn = queries.connect_scout()
+    try:
+        status = queries.scout_status(conn)
+    finally:
+        queries.close(conn)
+    return {
+        "status": status,
+        "db": str(queries.SCOUT_DB_PATH),
+        "db_exists": queries.SCOUT_DB_PATH.exists(),
+    }
+
 
 @app.get("/api/health")
 def api_health():

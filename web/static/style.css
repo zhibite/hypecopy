@@ -149,3 +149,17 @@ footer { text-align: center; color: #4b5563; font-size: 12px; padding: 20px 0 40
   .stat-value { font-size: 18px; }
   nav .nav-right #clock { display: none; }
 }
+
+/* Scout: per-candidate equity curve + hover tooltip */
+.scout-chart { min-height: 260px; }
+.scout-chart canvas { height: 260px; }
+.scout-chart #scoutEmpty { display: none; }
+.scout-chart.empty #scoutEmpty { display: block; }
+.scout-chart.empty canvas { display: none; }
+.chart-tooltip {
+  position: absolute; display: none; pointer-events: none; z-index: 5;
+  background: #0a0a14; border: 1px solid #2a2a4a; border-radius: 7px;
+  padding: 7px 10px; font-size: 12px; line-height: 1.5; color: #c9c9d6;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45); white-space: nowrap;
+}
+.chart-tooltip b { color: #a78bfa; font-weight: 600; }

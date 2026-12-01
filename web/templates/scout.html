@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Scout 回放 - HypeCopy 纸盘{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Scout 回放</h1>
+    <div class="page-sub">
+      用候选钱包的真实成交，按本引擎的仓位、风控和手续费规则回放，
+      看“复制到你账户”会赚多少，而不是看对方自己的 PnL。
+    </div>
+  </div>
+  <div class="head-meta">
+    数据源：Hyperliquid /info<br>
+    结果库：runtime/scout.db
+  </div>
+</div>
+
+{% if started %}
+  <div class="alert ok">回放任务已启动，页面会自动刷新进度。</div>
+{% endif %}
+{% if busy %}
+  <div class="alert warn">已有一个回放任务在运行，请等它结束。</div>
+{% endif %}
+{% if error == 'no_candidates' %}
+  <div class="alert warn">没有可回放的地址：请选择 watchlist 或填写至少一个 0x 地址。</div>
+{% endif %}
+{% if not cfg %}
+  <div class="alert warn">配置文件无法加载，无法启动回放。</div>
+{% endif %}
+{% if status.error %}
+  <div class="alert warn">上次运行出错：{{ status.error }}</div>
+{% endif %}
+
+<div class="section">
+  <h2>发起回放
+    <span class="pill {{ 'warn' if status.running else 'idle' }}"
+          id="scoutRunState" data-running="{{ '1' if status.running else '0' }}">
+      {% if status.running %}
+        运行中 {{ status.done or 0 }}/{{ status.total or 0 }}
+        {% if status.current %} · {{ status.current|short_title(28) }}{% endif %}
+      {% elif status.finished_at %}
+        空闲 · 上次完成 {{ status.finished_at|dt_bj }}
+      {% else %}
+        空闲
+      {% endif %}
+    </span>
+  </h2>
+  <form method="post" action="/scout/run" class="filters">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>候选来源
+      <select name="source">
+        <option value="core">watchlist core（默认）</option>
+        <option value="all">watchlist 全部 tiers</option>
+        <option value="custom">仅自定义地址</option>
+      </select>
+    </label>
+    <label>回放窗口
+      <select name="window_days">
+        {% for d in [7, 30, 90] %}
+          <option value="{{ d }}" {{ 'selected' if cfg and cfg.scout_window_days == d else '' }}>{{ d }} 天</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>模拟权益（USD）
+      <input type="number" name="sim_equity" min="100" step="100"
+             value="{{ cfg.scout_sim_equity_usd if cfg else 10000 }}">
+    </label>
+    <label>自定义地址（可多个，逗号/空格分隔）
+      <input type="text" name="addresses" placeholder="0x... 0x..." style="min-width:300px">
+    </label>
+    <button type="submit" class="btn btn-primary" {{ 'disabled' if status.running or not cfg else '' }}>
+      {{ '运行中…' if status.running else '开始回放' }}
+    </button>
+  </form>
+  <div class="page-sub">
+    回放使用每次轮询（{{ cfg.poll_interval_sec if cfg else 20 }} 秒）看到的目标仓位变化，
+    因此同一轮询内的开平往返不会被计入；杠杆取目标钱包当前逐币杠杆，
+    上限 {{ cfg.scout_max_leverage if cfg else 10 }}x；手续费和滑点沿用
+    {{ cfg.taker_fee_bps if cfg else 4.5 }}bps / {{ cfg.slippage_bps if cfg else 5 }}bps。
+    单次最多回放 {{ cfg.scout_max_candidates if cfg else 30 }} 个地址；首次拉取 30 天数据可能需要几分钟。
+  </div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">已回放</div>
+    <div class="stat-value">{{ summary.count }}</div>
+    <div class="stat-sub">结果按评分排序</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">模拟盈利</div>
+    <div class="stat-value green">{{ summary.profitable }}</div>
+    <div class="stat-sub">收益 &gt; 0 的地址</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">出现强平</div>
+    <div class="stat-value {{ 'red' if summary.liquidated else '' }}">{{ summary.liquidated }}</div>
+    <div class="stat-sub">至少一次模拟强平</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">回放失败</div>
+    <div class="stat-value {{ 'orange' if summary.errors else '' }}">{{ summary.errors }}</div>
+    <div class="stat-sub">地址/网络/数据问题</div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>回放结果 <span class="count">{{ results|length }}</span></h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>地址 / 说明</th><th>评分</th><th>模拟收益</th>
+          <th>最大回撤</th><th>强平</th><th>复制</th><th>可复制率</th>
+          <th>手续费</th><th>成交</th><th>更新</th><th>状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in results %}
+          <tr>
+            <td class="mono muted">{{ loop.index }}</td>
+            <td>
+              <a class="market-link" href="/scout/{{ r.addr }}" title="{{ r.addr }}">
+                <b>{{ r.addr|short_addr }}</b>
+              </a>
+              <div class="page-sub">{{ (r.label or '--')|short_title(44) }}</div>
+            </td>
+            <td class="mono {{ r.score|score_class }}">{{ r.score|num(2) }}</td>
+            <td class="mono {{ 'green' if r.return_pct >= 0 else 'red' }}">
+              {{ r.return_pct|num(2) }}%
+            </td>
+            <td class="mono {{ 'red' if r.max_drawdown_pct < -5 else 'muted' }}">
+              {{ r.max_drawdown_pct|num(2) }}%
+            </td>
+            <td class="mono {{ 'red' if r.liquidations else 'muted' }}">{{ r.liquidations }}</td>
+            <td class="mono">{{ r.copies }}</td>
+            <td class="mono muted">
+              {{ (r.capacity_pct|num(0) ~ '%') if r.capacity_pct is not none else '--' }}
+            </td>
+            <td class="mono">{{ r.fees|money }}</td>
+            <td class="mono muted">{{ r.fills }}</td>
+            <td class="mono muted">{{ r.updated_at|dt_bj }}</td>
+            <td>
+              {% if r.status == 'error' %}
+                <span class="pill sell" title="{{ r.error or '' }}">失败</span>
+              {% else %}
+                {% for flag in r.flags %}
+                  <span class="pill {{ 'warn' if flag in ('liquidated','too_few_trades','no_fills','error') else 'idle' }}"
+                        title="{{ flag }}">{{ flag|scout_flag_cn }}</span>
+                {% else %}
+                  <span class="pill ok">正常</span>
+                {% endfor %}
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="12" class="no-data">
+              还没有回放结果。选择候选来源并点击“开始回放”，首次运行会拉取成交和 K 线，可能需要几分钟。
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="alert info">
+  回放是研究工具，不是收益承诺。它使用目标钱包当前权益作为整个窗口的分母（出入金和大幅盈亏会带来偏差），
+  忽略资金费率、跨保证金和盘口冲击，强平用维持保证金近似；窗口内开平往返也可能因为轮询间隔而看不到。
+  详见 <code>SCOUT.md</code>。
+</div>
+
+{% endblock %}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import time
@@ -22,6 +23,9 @@ def default_db_path() -> Path:
 
 
 DB_PATH = Path(os.environ.get("HYPECOPY_DB_PATH") or default_db_path())
+SCOUT_DB_PATH = Path(
+    os.environ.get("HYPECOPY_SCOUT_DB_PATH") or (DB_PATH.parent / "scout.db")
+)
 CONFIG_PATH = Path(
     os.environ.get("HYPECOPY_CONFIG_PATH", PROJECT_DIR / "config.paper.json")
 )
@@ -416,3 +420,89 @@ def request_resume() -> str | None:
         return str(exc)
     finally:
         close(conn)
+
+
+# ---------------------------------------------------------------------------
+# Scout (runtime/scout.db, written by web/app.py's background thread)
+# ---------------------------------------------------------------------------
+
+def connect_scout() -> sqlite3.Connection | None:
+    if not SCOUT_DB_PATH.exists():
+        return None
+    try:
+        conn = sqlite3.connect(str(SCOUT_DB_PATH), timeout=10)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout=10000")
+        conn.execute("PRAGMA query_only=ON")
+        return conn
+    except sqlite3.Error:
+        return None
+
+
+def scout_status(conn: sqlite3.Connection | None) -> dict[str, Any]:
+    row = _one(conn, "SELECT value FROM meta WHERE key = 'scout_status'")
+    if not row:
+        return {}
+    try:
+        parsed = json.loads(row["value"])
+        return parsed if isinstance(parsed, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _parse_metrics(raw: Any) -> dict[str, Any]:
+    try:
+        parsed = json.loads(raw or "{}")
+        return parsed if isinstance(parsed, dict) else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+def scout_results(conn: sqlite3.Connection | None) -> list[dict[str, Any]]:
+    rows = _all(
+        conn,
+        "SELECT addr, label, window_days, sim_equity, leader_equity,"
+        " updated_at, score, status, error, metrics_json"
+        " FROM results ORDER BY score DESC, updated_at DESC",
+    )
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        metrics = _parse_metrics(row.get("metrics_json"))
+        row["metrics"] = metrics
+        row["return_pct"] = metrics.get("return_pct") or 0.0
+        row["max_drawdown_pct"] = metrics.get("max_drawdown_pct") or 0.0
+        row["liquidations"] = int(metrics.get("liquidations") or 0)
+        row["copies"] = int(metrics.get("copies") or 0)
+        row["fees"] = metrics.get("fees") or 0.0
+        row["fills"] = int(metrics.get("fills_in_window") or 0)
+        row["capacity_pct"] = metrics.get("capacity_pct")
+        row["flags"] = metrics.get("flags") or []
+        out.append(row)
+    return out
+
+
+def scout_result(conn: sqlite3.Connection | None,
+                 addr: str) -> dict[str, Any] | None:
+    row = _one(conn, "SELECT * FROM results WHERE addr = ?", (addr.lower(),))
+    if not row:
+        return None
+    row["metrics"] = _parse_metrics(row.get("metrics_json"))
+    try:
+        row["curve"] = json.loads(row.get("curve_json") or "[]")
+    except (TypeError, ValueError):
+        row["curve"] = []
+    try:
+        row["trades"] = json.loads(row.get("trades_json") or "[]")
+    except (TypeError, ValueError):
+        row["trades"] = []
+    row["flags"] = row["metrics"].get("flags") or []
+    return row
+
+
+def scout_summary(results: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "count": len(results),
+        "profitable": sum(1 for r in results if float(r.get("return_pct") or 0) > 0),
+        "liquidated": sum(1 for r in results if int(r.get("liquidations") or 0) > 0),
+        "errors": sum(1 for r in results if r.get("status") == "error"),
+    }

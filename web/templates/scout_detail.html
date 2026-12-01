@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Scout 详情 - HypeCopy 纸盘{% endblock %}
+{% block content %}
+
+<div class="page-head">
+  <div>
+    <h1>Scout 详情</h1>
+    <div class="page-sub">
+      <span class="mono">{{ result.addr if result else address }}</span>
+      {% if result and result.label %} · {{ result.label }}{% endif %}
+    </div>
+  </div>
+  <div class="head-meta">
+    <a class="more" href="/scout">← 返回回放列表</a><br>
+    {% if result %}更新于 {{ result.updated_at|dt_bj }}{% endif %}
+  </div>
+</div>
+
+{% if not result %}
+  <div class="alert warn">
+    还没有这个地址的回放结果。请回到 <a href="/scout">Scout 回放</a> 加入地址并运行。
+  </div>
+{% else %}
+  {% set m = result.metrics %}
+  {% if result.status == 'error' %}
+    <div class="alert warn">回放失败：{{ result.error }}</div>
+  {% endif %}
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">评分</div>
+      <div class="stat-value {{ result.score|score_class }}">{{ result.score|num(2) }}</div>
+      <div class="stat-sub">收益 / max(5%, 回撤) − 10×强平</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">模拟收益</div>
+      <div class="stat-value {{ 'green' if (m.return_pct or 0) >= 0 else 'red' }}">
+        {{ (m.return_pct or 0)|num(2) }}%
+      </div>
+      <div class="stat-sub">
+        期末 {{ (m.equity or 0)|money }} · 初始 {{ (m.sim_equity or result.sim_equity)|money }}
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">最大回撤</div>
+      <div class="stat-value {{ 'red' if (m.max_drawdown_pct or 0) < -5 else 'orange' }}">
+        {{ (m.max_drawdown_pct or 0)|num(2) }}%
+      </div>
+      <div class="stat-sub">窗口内峰值到谷值</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">模拟强平</div>
+      <div class="stat-value {{ 'red' if m.liquidations else 'green' }}">{{ m.liquidations or 0 }}</div>
+      <div class="stat-sub">逐仓、维持保证金近似</div>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">复制开仓</div>
+      <div class="stat-value purple">{{ m.copies or 0 }}</div>
+      <div class="stat-sub">少于 5 笔会在评分中降档</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">可复制率</div>
+      <div class="stat-value">
+        {{ (m.capacity_pct|num(0) ~ '%') if m.capacity_pct is not none else '--' }}
+      </div>
+      <div class="stat-sub">成交 / (成交 + 因限额/最小额/保证金跳过)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">手续费</div>
+      <div class="stat-value">{{ (m.fees or 0)|money }}</div>
+      <div class="stat-sub">{{ (m.fills or 0) }} 笔模拟成交</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">目标权益</div>
+      <div class="stat-value">{{ (m.leader_equity or 0)|money }}</div>
+      <div class="stat-sub">作为整个窗口的缩放分母</div>
+    </div>
+  </div>
+
+  {% if result.flags %}
+    <div class="section">
+      <h2>标记</h2>
+      <div>
+        {% for flag in result.flags %}
+          <span class="pill {{ 'warn' if flag in ('liquidated','too_few_trades','no_fills','error','dropped_fills') else 'idle' }}"
+                title="{{ flag }}">{{ flag|scout_flag_cn }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="section">
+    <h2>模拟权益曲线 <span class="count">{{ result.window_days }} 天 · 每小时采样</span></h2>
+    <div class="chart-wrap scout-chart" id="scoutChartWrap">
+      <canvas id="scoutChart" height="260" role="img"
+              aria-label="复制该地址的模拟权益曲线"></canvas>
+      <div id="scoutTooltip" class="chart-tooltip"></div>
+      <div id="scoutEmpty" class="no-data">暂无曲线数据</div>
+    </div>
+    <script type="application/json" id="scoutCurveData">{{ curve|tojson }}</script>
+  </div>
+
+  <details class="section">
+    <summary>曲线数据（表格）</summary>
+    <div class="table-wrap" style="margin-top:12px">
+      <table>
+        <thead><tr><th>时间</th><th>模拟权益</th></tr></thead>
+        <tbody>
+          {% for row in curve_rows %}
+            <tr>
+              <td class="mono">{{ row.ts|dt_bj }}</td>
+              <td class="mono">{{ row.equity|money }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="2" class="no-data">暂无曲线数据</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <div class="two-col">
+    <div class="section">
+      <h2>模拟成交 <span class="count">{{ trades|length }}</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>时间</th><th>动作</th><th>币种</th><th>价格</th><th>数量</th><th>金额</th><th>已实现</th></tr>
+          </thead>
+          <tbody>
+            {% for t in trades|reverse %}
+              <tr>
+                <td class="mono">{{ t.ts|dt_bj }}</td>
+                <td>
+                  <span class="pill {{ 'sell' if t.action == 'liquidation' else ('buy' if t.action == 'close' else 'idle') }}">
+                    {{ t.action|scout_action_cn }}
+                  </span>
+                </td>
+                <td>{{ t.coin }}</td>
+                <td class="mono">{{ t.px|price }}</td>
+                <td class="mono">{{ t.delta|qty }}</td>
+                <td class="mono">{{ t.notional|money }}</td>
+                <td class="mono {{ 'green' if (t.realized or 0) >= 0 else 'red' }}">
+                  {{ (t.realized or 0)|signed_money }}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7" class="no-data">没有模拟成交</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>被跳过的开仓 <span class="count">{{ (m.entry_skips or 0)|num(0) }}</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>原因</th><th>次数</th></tr></thead>
+          <tbody>
+            {% for reason, count in (m.skipped or {}).items() %}
+              <tr>
+                <td>{{ reason|scout_reason_cn }}</td>
+                <td class="mono">{{ count }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="2" class="no-data">没有跳过记录</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="page-sub" style="margin-top:12px">
+        窗口：{{ result.window_days }} 天 · 样本成交 {{ (m.fills_in_window or 0) }} 笔
+        {% if m.dropped_fills %} · {{ m.dropped_fills }} 笔缺少 startPosition 未使用{% endif %}
+        · 期末仍持有 {{ m.open_at_end or 0 }} 个仓位
+      </div>
+    </div>
+  </div>
+
+  {% if m.signal_skips %}
+    <div class="section">
+      <h2>被忽略的目标信号 <span class="count">未产生复制</span></h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>原因</th><th>次数</th></tr></thead>
+          <tbody>
+            {% for reason, count in m.signal_skips.items() %}
+              <tr>
+                <td>{{ reason|scout_reason_cn }}</td>
+                <td class="mono">{{ count }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="alert info">
+    回放假设：目标权益取当前值并当作整个窗口的常数；按 {{ cfg.poll_interval_sec if cfg else 20 }} 秒轮询合并成交；
+    杠杆复制目标当前逐币杠杆并封顶 {{ cfg.scout_max_leverage if cfg else 10 }}x；
+    固定 {{ cfg.taker_fee_bps if cfg else 4.5 }}bps 手续费与 {{ cfg.slippage_bps if cfg else 5 }}bps 滑点；
+    逐仓强平按 1/(2×币种最大杠杆) 的维持保证金近似。未计资金费、跨保证金和盘口冲击。
+  </div>
+{% endif %}
+
+{% endblock %}

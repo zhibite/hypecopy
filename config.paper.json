@@ -42,5 +42,13 @@
   "api_url": "https://api.hyperliquid.xyz/info",
   "ws_enabled": true,
   "ws_url": "wss://api.hyperliquid.xyz/ws",
-  "ws_max_users": 10
+  "ws_max_users": 10,
+
+  "scout_window_days": 30,
+  "scout_sim_equity_usd": 10000.0,
+  "scout_candle_interval": "1m",
+  "scout_max_leverage": 10,
+  "scout_max_candidates": 30,
+  "scout_max_fills_pages": 60,
+  "scout_candle_chunk": 5000
 }

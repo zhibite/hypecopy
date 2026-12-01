@@ -64,6 +64,17 @@ class Config:
     # WebSocket subscriptions.  Accounts beyond this stay on REST polling.
     ws_max_users: int = 10
 
+    # Scout: offline replay of a candidate's fills through this engine's own
+    # sizing/risk rules.  The replay runs in the dashboard process and never
+    # trades; its only outputs are rows in runtime/scout.db.
+    scout_window_days: int = 30
+    scout_sim_equity_usd: float = 10_000.0
+    scout_candle_interval: str = "1m"
+    scout_max_leverage: int = 10
+    scout_max_candidates: int = 30
+    scout_max_fills_pages: int = 60
+    scout_candle_chunk: int = 5000
+
     # set by load(); not read from the JSON file
     base_dir: str = ""
 
@@ -116,3 +127,19 @@ class Config:
             raise ValueError("max_positions must be >= 1")
         if not self.tiers:
             raise ValueError("tiers must not be empty")
+
+        # Scout / replay settings
+        if not 1 <= int(self.scout_window_days) <= 90:
+            raise ValueError("scout_window_days must be in 1..90")
+        if float(self.scout_sim_equity_usd) <= 0:
+            raise ValueError("scout_sim_equity_usd must be > 0")
+        if self.scout_candle_interval not in ("1m", "5m", "15m", "1h"):
+            raise ValueError("scout_candle_interval must be one of 1m/5m/15m/1h")
+        if not 1 <= int(self.scout_max_leverage) <= 50:
+            raise ValueError("scout_max_leverage must be in 1..50")
+        if not 1 <= int(self.scout_max_candidates) <= 100:
+            raise ValueError("scout_max_candidates must be in 1..100")
+        if not 1 <= int(self.scout_max_fills_pages) <= 500:
+            raise ValueError("scout_max_fills_pages must be in 1..500")
+        if not 100 <= int(self.scout_candle_chunk) <= 5000:
+            raise ValueError("scout_candle_chunk must be in 100..5000")

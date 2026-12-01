@@ -117,10 +117,31 @@ class InfoClient:
     def spot_state(self, user: str) -> dict[str, Any]:
         return self.post({"type": "spotClearinghouseState", "user": user})
 
-    def user_fills_by_time(self, user: str, start_ms: int) -> list[dict[str, Any]]:
-        return self.post(
-            {"type": "userFillsByTime", "user": user, "startTime": start_ms}
-        ) or []
+    def user_fills_by_time(self, user: str, start_ms: int,
+                           end_ms: int | None = None) -> list[dict[str, Any]]:
+        body: dict[str, Any] = {
+            "type": "userFillsByTime", "user": user, "startTime": int(start_ms),
+        }
+        if end_ms is not None:
+            body["endTime"] = int(end_ms)
+        return self.post(body) or []
+
+    def candle_snapshot(self, coin: str, interval: str,
+                        start_ms: int, end_ms: int) -> list[dict[str, Any]]:
+        """Historical bars from HL's candleSnapshot endpoint.
+
+        Each row is ``{t, T, o, h, l, c, v, n}``; ``t`` is the bar open in
+        milliseconds.  The endpoint returns at most 5000 bars per request.
+        """
+        return self.post({
+            "type": "candleSnapshot",
+            "req": {
+                "coin": coin,
+                "interval": interval,
+                "startTime": int(start_ms),
+                "endTime": int(end_ms),
+            },
+        }) or []
 
 
 def build_spot_price_map(
