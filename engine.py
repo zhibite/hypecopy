@@ -81,6 +81,12 @@ class Engine:
         self.log_path = cfg.resolve(cfg.log_path)
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
+        self.stream = None
+        if cfg.ws_enabled:
+            from stream import HyperliquidStream
+
+            self.stream = HyperliquidStream(cfg.ws_url, on_log=self._log)
+
         state = self.store.load_state()
         if state is None:
             state = self._new_state()
@@ -221,6 +227,13 @@ class Engine:
             self._fail("perpDexs failed", exc)
 
     def refresh_mids(self) -> None:
+        if self.stream is not None and self.stream.connected():
+            mids, mids_ts = self.stream.mids()
+            if mids and time.time() - mids_ts <= self.cfg.max_mids_age_sec:
+                self.mids = mids
+                self.mids_ts = mids_ts
+                self.state["mids_ts"] = int(mids_ts)
+                return
         try:
             self.mids = self.api.all_mids()
             self.mids_ts = time.time()
@@ -237,6 +250,7 @@ class Engine:
         now = now or time.time()
         self.subaccount_ts = now
         if not self.cfg.include_discovered_subaccounts:
+            self._sync_stream_accounts()
             return
         tasks = []
         for master in self.active_masters:
@@ -272,6 +286,7 @@ class Engine:
                         added += 1
                 if added:
                     self._log("subaccounts_added", master=master, added=added)
+        self._sync_stream_accounts()
 
     def _account_tasks(self) -> list[tuple[str, str, dict[str, Any], dict[str, Any]]]:
         tasks = []
@@ -283,16 +298,33 @@ class Engine:
                 tasks.append((master, addr, acct, book))
         return tasks
 
+    def _sync_stream_accounts(self) -> None:
+        if self.stream is not None:
+            self.stream.set_accounts(addr for _, addr, _, _ in self._account_tasks())
+
     def poll_targets(self, now: float | None = None) -> dict[str, dict[str, dict[str, float]]]:
         now = now or time.time()
         tasks = self._account_tasks()
         results: dict[str, dict[str, dict[str, float]]] = {}
+        connected = self.stream is not None and self.stream.connected()
+        rest_tasks = []
+        for master, addr, acct, book in tasks:
+            positions = self.stream.positions(addr) if connected else None
+            if positions is None:
+                rest_tasks.append((master, addr, acct, book))
+                continue
+            self._accept_positions(master, addr, acct, book, positions, now)
+            results[addr] = positions
+
+        if not rest_tasks:
+            return results
+
         with ThreadPoolExecutor(max_workers=8) as pool:
             futures = {
                 pool.submit(self.api.clearinghouse_state, addr, self.cfg.dex): (
                     master, addr, acct, book,
                 )
-                for master, addr, acct, book in tasks
+                for master, addr, acct, book in rest_tasks
             }
             for future in as_completed(futures):
                 master, addr, acct, book = futures[future]
@@ -307,17 +339,28 @@ class Engine:
                             self._log("account_stale", master=master, addr=addr)
                     continue
 
-                acct["last_success"] = int(now)
-                acct["positions"] = positions
-                recovered = bool(acct.get("stale"))
-                acct["stale"] = False
-                if not acct.get("initialized"):
-                    self._baseline_account(book, addr, acct, positions)
-                elif recovered:
-                    self._rebaseline_account(book, addr, acct, positions)
-                    self._log("account_rebaselined", master=master, addr=addr)
+                self._accept_positions(master, addr, acct, book, positions, now)
                 results[addr] = positions
         return results
+
+    def _accept_positions(
+        self,
+        master: str,
+        addr: str,
+        acct: dict[str, Any],
+        book: dict[str, Any],
+        positions: dict[str, dict[str, float]],
+        now: float,
+    ) -> None:
+        acct["last_success"] = int(now)
+        acct["positions"] = positions
+        recovered = bool(acct.get("stale"))
+        acct["stale"] = False
+        if not acct.get("initialized"):
+            self._baseline_account(book, addr, acct, positions)
+        elif recovered:
+            self._rebaseline_account(book, addr, acct, positions)
+            self._log("account_rebaselined", master=master, addr=addr)
 
     def _baseline_account(
         self,
@@ -535,18 +578,27 @@ class Engine:
                 tasks.append((master, addr, book))
 
         results: dict[str, dict[str, Any]] = {}
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futures = {
-                pool.submit(self._account_equity, addr, px_map): (master, addr)
-                for master, addr, _ in tasks
-            }
-            for future in as_completed(futures):
-                master, addr = futures[future]
-                try:
-                    results[addr] = future.result()
-                except Exception as exc:  # noqa: BLE001
-                    self._fail(f"equity failed for {addr}", exc)
-                    results[addr] = {"error": repr(exc)}
+        rest_tasks: list[tuple[str, str]] = []
+        for master, addr, _ in tasks:
+            cached = self._stream_equity(addr, px_map)
+            if cached is None:
+                rest_tasks.append((master, addr))
+            else:
+                results[addr] = cached
+
+        if rest_tasks:
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                futures = {
+                    pool.submit(self._account_equity, addr, px_map): (master, addr)
+                    for master, addr in rest_tasks
+                }
+                for future in as_completed(futures):
+                    master, addr = futures[future]
+                    try:
+                        results[addr] = future.result()
+                    except Exception as exc:  # noqa: BLE001
+                        self._fail(f"equity failed for {addr}", exc)
+                        results[addr] = {"error": repr(exc)}
 
         by_book: dict[str, list[dict[str, Any]]] = {}
         for master, addr, _ in tasks:
@@ -564,6 +616,25 @@ class Engine:
         self.equity_ts = now
         self.state["equity_ts"] = int(now)
         self._log("equity_refreshed", books=len(by_book))
+
+    def _stream_equity(self, addr: str, px_map: dict[str, float]) -> dict[str, Any] | None:
+        if self.stream is None or not self.stream.connected():
+            return None
+        perp_by_dex = self.stream.perp_by_dex(addr)
+        balances = self.stream.spot_balances(addr)
+        if perp_by_dex is None or balances is None:
+            return None
+        spot_total, spot_detail, missing = spot_value({"balances": balances}, px_map)
+        perp_total = sum(perp_by_dex.values())
+        return {
+            "addr": addr,
+            "spot": spot_total,
+            "perp": perp_total,
+            "total": spot_total + perp_total,
+            "spot_detail": spot_detail,
+            "perp_by_dex": {dex or "main": value for dex, value in perp_by_dex.items()},
+            "missing_spot": missing,
+        }
 
     def _account_equity(self, addr: str, px_map: dict[str, float]) -> dict[str, Any]:
         spot_total, spot_detail, missing = spot_value(self.api.spot_state(addr), px_map)
@@ -892,6 +963,9 @@ class Engine:
         self.refresh_dex_names(force=True)
         self.refresh_mids()
         self.sync_subaccounts()
+        if self.stream is not None:
+            self._sync_stream_accounts()
+            self.stream.start()
         self.refresh_equities(force=True)
         states = self.poll_targets()
         self.startup_reconcile(states)
@@ -983,26 +1057,32 @@ class Engine:
         signal.signal(signal.SIGINT, stop)
         signal.signal(signal.SIGTERM, stop)
         self.startup()
-        while not self._stop:
-            started = time.time()
-            try:
-                self.step()
-            except Exception:  # noqa: BLE001
-                self._fail("cycle failed\n" + traceback.format_exc())
-                self._log("cycle_error", error=traceback.format_exc())
-            elapsed = time.time() - started
-            sleep_for = max(0.0, self.cfg.poll_interval_sec - elapsed)
-            deadline = time.time() + sleep_for
-            while not self._stop and time.time() < deadline:
-                time.sleep(min(0.5, max(0.0, deadline - time.time())))
-        self._persist()
-        self._flush_signals()
-        self._say("engine stopped")
-        self.store.close()
+        try:
+            while not self._stop:
+                started = time.time()
+                try:
+                    self.step()
+                except Exception:  # noqa: BLE001
+                    self._fail("cycle failed\n" + traceback.format_exc())
+                    self._log("cycle_error", error=traceback.format_exc())
+                elapsed = time.time() - started
+                sleep_for = max(0.0, self.cfg.poll_interval_sec - elapsed)
+                deadline = time.time() + sleep_for
+                while not self._stop and time.time() < deadline:
+                    time.sleep(min(0.5, max(0.0, deadline - time.time())))
+        finally:
+            if self.stream is not None:
+                self.stream.stop()
+            self._persist()
+            self._flush_signals()
+            self._say("engine stopped")
+            self.store.close()
 
     def run_once(self) -> None:
         self.startup()
         self.step()
         self._persist()
         self._print_status()
+        if self.stream is not None:
+            self.stream.stop()
         self.store.close()

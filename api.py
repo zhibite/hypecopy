@@ -6,6 +6,7 @@ Paper mode never signs anything, so no SDK or API key is required.
 from __future__ import annotations
 
 import json
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -13,17 +14,37 @@ from typing import Any
 
 
 class InfoClient:
-    def __init__(self, url: str, timeout: float = 30.0, retries: int = 4):
+    def __init__(
+        self,
+        url: str,
+        timeout: float = 30.0,
+        retries: int = 4,
+        min_interval: float = 0.05,
+    ):
         self.url = url
         self.timeout = timeout
         self.retries = retries
         # Ignore any proxy configured on the host; Hyperliquid is direct.
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        # Spread request bursts (e.g. the per-account equity fan-out) instead
+        # of firing them all at once and tripping the API rate limiter.
+        self._min_interval = min_interval
+        self._throttle_lock = threading.Lock()
+        self._next_request_at = 0.0
+
+    def _wait_turn(self) -> None:
+        with self._throttle_lock:
+            now = time.monotonic()
+            wait = max(0.0, self._next_request_at - now)
+            self._next_request_at = max(now, self._next_request_at) + self._min_interval
+        if wait > 0:
+            time.sleep(wait)
 
     def post(self, body: dict[str, Any]) -> Any:
         data = json.dumps(body).encode()
         last: Exception | None = None
         for attempt in range(self.retries):
+            self._wait_turn()
             req = urllib.request.Request(
                 self.url, data=data, headers={"Content-Type": "application/json"}
             )

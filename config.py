@@ -58,6 +58,8 @@ class Config:
     state_path: str = "data/paper_state.json"
     log_path: str = "data/paper_events.jsonl"
     api_url: str = "https://api.hyperliquid.xyz/info"
+    ws_enabled: bool = False
+    ws_url: str = "wss://api.hyperliquid.xyz/ws"
 
     # set by load(); not read from the JSON file
     base_dir: str = ""

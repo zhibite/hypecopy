@@ -39,5 +39,7 @@
 
   "state_path": "runtime/hypecopy.db",
   "log_path": "runtime/events.jsonl",
-  "api_url": "https://api.hyperliquid.xyz/info"
+  "api_url": "https://api.hyperliquid.xyz/info",
+  "ws_enabled": true,
+  "ws_url": "wss://api.hyperliquid.xyz/ws"
 }

@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY api.py config.py strategy.py paper.py store.py engine.py cli.py supervisor.py ./
+COPY api.py config.py strategy.py paper.py store.py engine.py cli.py supervisor.py stream.py ./
 COPY web ./web
 COPY config.paper.json ./config.paper.json
 COPY data/watchlist.json ./data/watchlist.json

@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -56,6 +57,42 @@ class FakeApi:
             "marginSummary": {"accountValue": str(BOOK_EQUITY)},
             "assetPositions": positions,
         }
+
+
+class FakeStream:
+    """Minimal stand-in for HyperliquidStream in engine tests."""
+
+    def __init__(self, api):
+        self.api = api
+        self.positions_by_addr = {}
+        self.accounts = set()
+        self.started = False
+        self._connected = True
+
+    def set_accounts(self, addrs):
+        self.accounts = set(addrs)
+
+    def start(self):
+        self.started = True
+
+    def stop(self):
+        self.started = False
+
+    def connected(self):
+        return self._connected
+
+    def positions(self, addr):
+        data = self.positions_by_addr.get(addr)
+        return dict(data) if data is not None else None
+
+    def perp_by_dex(self, addr):
+        return {"": BOOK_EQUITY}
+
+    def spot_balances(self, addr):
+        return []
+
+    def mids(self):
+        return dict(self.api.mids), time.time()
 
 
 class EngineEndToEndTests(unittest.TestCase):
@@ -179,6 +216,53 @@ class EngineEndToEndTests(unittest.TestCase):
             )
         finally:
             conn.close()
+
+
+    def test_uses_stream_without_rest_polling(self):
+        stream = FakeStream(self.api)
+        stream.positions_by_addr[MASTER] = {
+            "ETH": {
+                "szi": -100.0,
+                "entry": PRICE,
+                "notional": 100 * PRICE,
+                "upnl": 0.0,
+            }
+        }
+        self.engine.stream = stream
+
+        calls = {"clearinghouse": 0, "mids": 0}
+        real_clearinghouse = self.api.clearinghouse_state
+        real_mids = self.api.all_mids
+
+        def counting_clearinghouse(*args, **kwargs):
+            calls["clearinghouse"] += 1
+            return real_clearinghouse(*args, **kwargs)
+
+        def counting_mids(*args, **kwargs):
+            calls["mids"] += 1
+            return real_mids(*args, **kwargs)
+
+        self.api.clearinghouse_state = counting_clearinghouse
+        self.api.all_mids = counting_mids
+
+        self.engine.startup()
+        self.assertTrue(stream.started)
+        self.assertIn(MASTER, stream.accounts)
+        self.assertEqual(calls, {"clearinghouse": 0, "mids": 0})
+
+        # Position update arrives over the stream; no REST poll is needed.
+        stream.positions_by_addr[MASTER]["ETH"]["szi"] = -200.0
+        self.engine.step()
+        conn = self._db()
+        try:
+            pos = conn.execute("SELECT * FROM positions WHERE coin='ETH'").fetchone()
+            self.assertIsNotNone(pos)
+            self.assertAlmostEqual(pos["szi"], -0.01, places=8)
+            trade = conn.execute("SELECT * FROM trades ORDER BY id DESC").fetchone()
+            self.assertEqual(trade["reason"], "copy")
+        finally:
+            conn.close()
+        self.assertEqual(calls, {"clearinghouse": 0, "mids": 0})
 
 
 if __name__ == "__main__":
