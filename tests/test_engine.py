@@ -270,6 +270,41 @@ class EngineEndToEndTests(unittest.TestCase):
             conn.close()
         self.assertEqual(calls, {"clearinghouse": 0, "mids": 0})
 
+    def test_below_min_trade_resyncs_instead_of_retrying_forever(self):
+        self.engine.startup()
+        self.api.target["ETH"] = -200.0
+        self.engine.step()  # copy the add -> our position -0.01 ETH
+
+        # A tiny proportional reduce is below min_trade_usd: it must resync the
+        # ledger to the actual position rather than retry every cycle.
+        self.api.target["ETH"] = -199.9
+        self.engine.step()
+        conn = self._db()
+        try:
+            first = conn.execute(
+                "SELECT COUNT(*) AS n FROM signals WHERE reason='below_min_trade'"
+            ).fetchone()["n"]
+        finally:
+            conn.close()
+
+        self.engine.step()
+        conn = self._db()
+        try:
+            second = conn.execute(
+                "SELECT COUNT(*) AS n FROM signals WHERE reason='below_min_trade'"
+            ).fetchone()["n"]
+            ledger = conn.execute(
+                "SELECT our_szi FROM ledger WHERE master=? AND coin='ETH'", (MASTER,)
+            ).fetchone()
+            position = conn.execute(
+                "SELECT szi FROM positions WHERE coin='ETH'"
+            ).fetchone()
+        finally:
+            conn.close()
+
+        self.assertEqual(first, second)
+        self.assertAlmostEqual(ledger["our_szi"], position["szi"], places=12)
+
     def test_stream_cap_leaves_overflow_on_rest(self):
         stream = FakeStream(self.api)
         stream.positions_by_addr[MASTER] = {

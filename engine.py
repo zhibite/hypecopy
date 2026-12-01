@@ -924,7 +924,12 @@ class Engine:
             if plan is None:
                 if reason == "max_positions":
                     self._block_coin_ledgers(coin)
-                elif reason in ("coin_cap", "gross_cap", "below_min_trade_after_cap"):
+                elif reason in (
+                    "coin_cap",
+                    "gross_cap",
+                    "below_min_trade",
+                    "below_min_trade_after_cap",
+                ):
                     self._rescale_coin_ledgers(coin, have)
                 self._execution_skip(coin, reason, want, have, mid, now)
                 continue
@@ -935,9 +940,11 @@ class Engine:
             else:
                 delta = self._round_delta(plan.delta, int(meta["sz_decimals"]))
             if delta == 0:
+                self._rescale_coin_ledgers(coin, have)
                 self._execution_skip(coin, "below_size_grid", want, have, mid, now)
                 continue
             if plan.increase and abs(delta) * mid < self.cfg.min_trade_usd:
+                self._rescale_coin_ledgers(coin, have)
                 self._execution_skip(coin, "below_min_trade_after_rounding",
                                      want, have, mid, now)
                 continue
