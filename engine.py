@@ -312,15 +312,20 @@ class Engine:
         activity = self.store.recent_signal_ts_by_addr(int(time.time()) - 86_400)
 
         def priority(task: tuple[str, str, dict[str, Any], dict[str, Any]]):
-            master, addr, _acct, book = task
+            master, addr, acct, book = task
             ledger = book["ledger"].get(addr, {})
             copied = any(
                 float(entry.get("our_szi", 0.0)) != 0.0
                 for entry in ledger.values()
             )
+            notional = sum(
+                abs(float(pos.get("notional", 0.0)))
+                for pos in (acct.get("positions") or {}).values()
+            )
             return (
                 1 if copied else 0,
                 activity.get(addr, 0),
+                notional,
                 1 if addr == master else 0,
                 addr,
             )
@@ -1002,6 +1007,8 @@ class Engine:
         self.refresh_equities(force=True)
         states = self.poll_targets()
         self.startup_reconcile(states)
+        # Re-rank now that freshly polled positions are available.
+        self._sync_stream_accounts()
         self.mark_paper()
         self.update_risk(initial=True)
         self._persist()
